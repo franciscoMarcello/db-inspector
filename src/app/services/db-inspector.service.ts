@@ -3,8 +3,16 @@ import { HttpClient } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { EnvStorageService } from './env-storage.service';
 
+export type ReportParamValue = string | string[];
+export type ScheduleSource = 'SQL' | 'REPORT';
+export type ScheduleFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
 export interface EmailSendPayload {
-  sql: string;
+  source?: ScheduleSource;
+  frequency?: ScheduleFrequency;
+  monthDay?: number;
+  reportParams?: Record<string, ReportParamValue>;
+  sql?: string;
   to: string;
   cc?: string;
   subject?: string;
@@ -106,6 +114,12 @@ export interface EmailTestResponse {
 
 export interface ApiEmailSchedule {
   id: string;
+  source?: ScheduleSource;
+  frequency?: ScheduleFrequency;
+  monthDay?: number | null;
+  reportParams?: Record<string, ReportParamValue>;
+  createdBy?: string | null;
+  canReadExecutions?: boolean;
   sql: string;
   secondSql?: string;
   compareWithSap?: boolean;
@@ -139,6 +153,30 @@ export interface ApiEmailSchedule {
   nextRun?: string;
   asDict?: boolean;
   withDescription?: boolean;
+}
+
+export type EmailScheduleWrite = Partial<Omit<ApiEmailSchedule, 'id'>>;
+
+export type EmailExecutionStatus = 'STARTED' | 'SENT' | 'SKIPPED' | 'FAILED';
+
+export interface EmailScheduleExecution {
+  id: string;
+  scheduleId: string;
+  fireTime: string;
+  status: EmailExecutionStatus;
+  error: string | null;
+  attachmentBytes: number | null;
+  recipientsCount: number | null;
+  startedAt: string;
+  finishedAt: string | null;
+  triggeredBy: string;
+}
+
+export interface EmailScheduleExecutionPage {
+  items: EmailScheduleExecution[];
+  page: number;
+  size: number;
+  total: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -221,14 +259,11 @@ export class DbInspectorService {
     );
   }
 
-  createEmailSchedule(payload: Omit<ApiEmailSchedule, 'id'>): Observable<ApiEmailSchedule> {
+  createEmailSchedule(payload: EmailScheduleWrite): Observable<ApiEmailSchedule> {
     return this.http.post<ApiEmailSchedule>(`${this.base}/email/schedules`, payload);
   }
 
-  updateEmailSchedule(
-    id: string,
-    payload: Partial<ApiEmailSchedule>,
-  ): Observable<ApiEmailSchedule> {
+  updateEmailSchedule(id: string, payload: EmailScheduleWrite): Observable<ApiEmailSchedule> {
     return this.http.put<ApiEmailSchedule>(
       `${this.base}/email/schedules/${encodeURIComponent(id)}`,
       payload,
@@ -257,6 +292,17 @@ export class DbInspectorService {
     return this.http.post<ComparisonPreviewResponse>(
       `${this.base}/email/schedules/preview`,
       payload,
+    );
+  }
+
+  listEmailScheduleExecutions(
+    id: string,
+    page = 0,
+    size = 20,
+  ): Observable<EmailScheduleExecutionPage> {
+    return this.http.get<EmailScheduleExecutionPage>(
+      `${this.base}/email/schedules/${encodeURIComponent(id)}/executions`,
+      { params: { page, size } },
     );
   }
 

@@ -8,10 +8,10 @@
       </p>
     </div>
     <div class="hero-actions">
-      <app-button tone="neutral" variant="outline" (pressed)="sendSimpleTest()"
+      <app-button *ngIf="canTest" tone="neutral" variant="outline" (pressed)="sendSimpleTest()"
         >Enviar teste</app-button
       >
-      <app-button tone="primary" variant="solid" (pressed)="startNew()"
+      <app-button *ngIf="canWrite" tone="primary" variant="solid" (pressed)="startNew()"
         >Novo agendamento</app-button
       >
     </div>
@@ -50,7 +50,9 @@
     <div>
       <h4>Nenhum agendamento</h4>
       <p>Crie o primeiro para começar a enviar consultas automaticamente.</p>
-      <app-button tone="neutral" variant="outline" (pressed)="startNew()">Criar agora</app-button>
+      <app-button *ngIf="canWrite" tone="neutral" variant="outline" (pressed)="startNew()"
+        >Criar agora</app-button
+      >
     </div>
   </div>
 
@@ -60,7 +62,7 @@
         <div
           class="status"
           [class.active]="statusLabel(s) === 'Ativo'"
-          [class.paused]="statusLabel(s) === 'Pausado'"
+          [class.paused]="statusLabel(s) === 'Pausado' || statusLabel(s) === 'Sem gatilho'"
           [class.error]="statusLabel(s) === 'Falhou'"
           [class.running]="statusLabel(s) === 'Executando'"
           [class.late]="statusLabel(s) === 'Atrasado'"
@@ -69,7 +71,7 @@
         </div>
         <span class="meta-line__item meta-line__item--main">
           <mat-icon fontIcon="event" aria-hidden="true"></mat-icon>
-          {{ s.time }} • {{ formatDaysCompact(s.days) }}
+          {{ scheduleWhen(s) }}
         </span>
         <span
           class="meta-line__item meta-line__item--next"
@@ -85,18 +87,21 @@
         </div>
         <small
           class="meta-line__item"
-          *ngIf="s.compareWithSap || s.attachPdf || s.attachXlsx || s.message"
+          *ngIf="s.compareWithSap || s.attachPdf || s.attachXlsx || s.message || s.createdBy"
         >
+          <span>{{ s.source === 'REPORT' ? 'Relatório' : 'SQL' }}</span>
           <span *ngIf="s.compareWithSap">Comparação SAP</span>
           <span *ngIf="s.compareWithSap && s.sendOnlyIfDifferent"> • Só divergência</span>
           <span *ngIf="s.attachXlsx"> • XLSX</span>
           <span *ngIf="s.attachPdf"> • PDF</span>
           <span *ngIf="s.message"> • Mensagem</span>
+          <span *ngIf="s.createdBy" [attr.title]="s.createdBy"> • Dono: {{ s.createdBy }}</span>
         </small>
       </div>
 
       <div class="card__actions">
         <app-button
+          *ngIf="canWrite"
           tone="primary"
           variant="solid"
           (pressed)="sendNow(s)"
@@ -104,7 +109,7 @@
         >
           {{ isSendingNow(s.id) ? 'Executando...' : 'Executar agora' }}
         </app-button>
-        <div class="menu-wrap">
+        <div class="menu-wrap" *ngIf="canWrite || canSeeHistory(s)">
           <button
             type="button"
             class="menu-trigger"
@@ -114,12 +119,73 @@
             ⋯
           </button>
           <div class="card-menu" *ngIf="isMenuOpen(s.id)" (click)="$event.stopPropagation()">
-            <button type="button" (click)="edit(s)">Editar</button>
-            <button type="button" (click)="toggleActive(s)">
+            <button type="button" *ngIf="canWrite" (click)="edit(s)">Editar</button>
+            <button
+              type="button"
+              *ngIf="canSeeHistory(s)"
+              (click)="closeMenu(); toggleExecutions(s)"
+            >
+              Histórico
+            </button>
+            <button type="button" *ngIf="canWrite" (click)="toggleActive(s)">
               {{ s.active ? 'Pausar' : 'Ativar' }}
             </button>
-            <button type="button" class="danger" (click)="remove(s)">Remover</button>
+            <button type="button" class="danger" *ngIf="canWrite" (click)="remove(s)">
+              Remover
+            </button>
           </div>
+        </div>
+      </div>
+
+      <div class="executions" *ngIf="openExecutionsId === s.id">
+        <p class="muted" *ngIf="executions.loading">Carregando histórico...</p>
+        <p class="error-text" *ngIf="executions.error">{{ executions.error }}</p>
+        <p
+          class="muted"
+          *ngIf="!executions.loading && !executions.error && !executions.items.length"
+        >
+          Nenhuma execução registrada.
+        </p>
+        <table *ngIf="executions.items.length">
+          <thead>
+            <tr>
+              <th>Disparo</th>
+              <th>Status</th>
+              <th>Anexos</th>
+              <th>Destinatários</th>
+              <th>Erro</th>
+              <th>Disparado por</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let e of executions.items">
+              <td>{{ e.fireTime | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ executionStatusLabel(e.status) }}</td>
+              <td>{{ formatBytes(e.attachmentBytes) }}</td>
+              <td>{{ e.recipientsCount ?? '-' }}</td>
+              <td [attr.title]="e.error">{{ e.error || '-' }}</td>
+              <td>{{ e.triggeredBy === 'SCHEDULE' ? 'Agendamento' : e.triggeredBy }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="executions__pager" *ngIf="executions.total > executionsPageSize">
+          <button
+            type="button"
+            class="link-btn"
+            [disabled]="executions.loading || executions.page === 0"
+            (click)="loadExecutions(s.id, executions.page - 1)"
+          >
+            Anterior
+          </button>
+          <span>Página {{ executions.page + 1 }} de {{ executionsLastPage + 1 }}</span>
+          <button
+            type="button"
+            class="link-btn"
+            [disabled]="executions.loading || executions.page >= executionsLastPage"
+            (click)="loadExecutions(s.id, executions.page + 1)"
+          >
+            Próxima
+          </button>
         </div>
       </div>
     </article>

@@ -302,3 +302,49 @@
     grid-template-columns: 1fr;
   }
 }
+
+.executions {
+  overflow-x: auto;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 6px;
+  font-size: 12px;
+}
+
+.executions table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.executions th,
+.executions td {
+  text-align: left;
+  padding: 4px 8px;
+  white-space: nowrap;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.executions__pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.executions .error-text {
+  color: var(--danger);
+}
+
+.executions .link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--accent-soft-text);
+}
+
+.executions .link-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

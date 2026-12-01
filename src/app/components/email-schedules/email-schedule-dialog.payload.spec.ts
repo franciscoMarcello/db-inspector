@@ -1,7 +1,16 @@
-import { buildComparisonPayload, EmailScheduleResult } from './email-schedule-dialog';
+import {
+  apiErrorMessage,
+  buildComparisonPayload,
+  buildSchedulePayload,
+  EmailScheduleResult,
+} from './email-schedule-dialog';
 
 function result(overrides: Partial<EmailScheduleResult> = {}): EmailScheduleResult {
   return {
+    source: 'SQL',
+    frequency: 'WEEKLY',
+    monthDay: 1,
+    reportParams: {},
     sql: 'select 1',
     secondSql: 'select 1 from dummy',
     compareWithSap: true,
@@ -22,7 +31,6 @@ function result(overrides: Partial<EmailScheduleResult> = {}): EmailScheduleResu
     message: '',
     reportId: '',
     attachPdf: false,
-    pdfMode: 'report',
     pdfTitle: '',
     pdfSubtitle: '',
     pdfIncludeSummary: true,
@@ -66,5 +74,76 @@ describe('buildComparisonPayload', () => {
     expect(payload.comparisonGroupBy).toBe('Modelo');
     expect(payload.comparisonValueColumn).toBe('Custo Total');
     expect(payload.comparisonTopN).toBe(0);
+  });
+});
+
+describe('buildSchedulePayload', () => {
+  it('SQL semanal envia sql, dias e os dois booleans de anexo', () => {
+    const p = buildSchedulePayload(result());
+    expect(p.source).toBe('SQL');
+    expect(p.sql).toBe('select 1');
+    expect(p.frequency).toBe('WEEKLY');
+    expect(p.days).toEqual(['mon']);
+    expect(p.monthDay).toBeUndefined();
+    expect(p.reportId).toBeUndefined();
+    expect(p.attachPdf).toBe(false);
+    expect(p.attachXlsx).toBe(true);
+  });
+
+  it('attachXlsx false e attachPdf true vao explicitos', () => {
+    const p = buildSchedulePayload(result({ attachPdf: true, attachXlsx: false }));
+    expect(p.attachPdf).toBe(true);
+    expect(p.attachXlsx).toBe(false);
+    expect(p.pdfMaxRows).toBe(3000);
+  });
+
+  it('REPORT envia reportId e reportParams com tokens relativos, sem SQL nem comparacao', () => {
+    const p = buildSchedulePayload(
+      result({
+        source: 'REPORT',
+        reportId: 'r-1',
+        reportParams: { inicio: '@inicio_mes_anterior', fim: '2026-12-01' },
+        attachPdf: true,
+        pdfTitle: 'ignorado',
+      }),
+    );
+    expect(p.source).toBe('REPORT');
+    expect(p.reportId).toBe('r-1');
+    expect(p.reportParams).toEqual({ inicio: '@inicio_mes_anterior', fim: '2026-12-01' });
+    expect(p.sql).toBeUndefined();
+    expect(p.compareWithSap).toBeUndefined();
+    expect(p.pdfTitle).toBeUndefined();
+    expect(p.attachPdf).toBe(true);
+    expect(p.attachXlsx).toBe(true);
+  });
+
+  it('mensal envia monthDay sem days; diaria nao envia nenhum dos dois', () => {
+    const monthly = buildSchedulePayload(result({ frequency: 'MONTHLY', monthDay: 15 }));
+    expect(monthly.frequency).toBe('MONTHLY');
+    expect(monthly.monthDay).toBe(15);
+    expect(monthly.days).toBeUndefined();
+    expect(buildSchedulePayload(result({ frequency: 'MONTHLY', days: [] })).days).toBeUndefined();
+
+    const daily = buildSchedulePayload(result({ frequency: 'DAILY' }));
+    expect(daily.frequency).toBe('DAILY');
+    expect(daily.days).toBeUndefined();
+    expect(daily.monthDay).toBeUndefined();
+  });
+
+  it('envio imediato (sem horario) nao manda frequencia', () => {
+    const p = buildSchedulePayload(result({ time: '' }));
+    expect(p.time).toBeUndefined();
+    expect(p.frequency).toBeUndefined();
+    expect(p.days).toBeUndefined();
+  });
+});
+
+describe('apiErrorMessage', () => {
+  it('usa a mensagem do backend ou a padrao', () => {
+    expect(apiErrorMessage({ error: { message: 'Dominio invalido' } }, 'x')).toBe(
+      'Dominio invalido',
+    );
+    expect(apiErrorMessage({ error: {} }, 'padrao')).toBe('padrao');
+    expect(apiErrorMessage(null, 'padrao')).toBe('padrao');
   });
 });

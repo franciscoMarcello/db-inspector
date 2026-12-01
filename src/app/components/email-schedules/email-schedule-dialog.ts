@@ -1,16 +1,31 @@
 import { Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { ComparisonPreviewResponse, DbInspectorService } from '../../services/db-inspector.service';
-import { ReportService, ReportDefinition } from '../../services/report.service';
+import {
+  ComparisonPreviewResponse,
+  DbInspectorService,
+  EmailSendPayload,
+  ReportParamValue,
+  ScheduleFrequency,
+  ScheduleSource,
+} from '../../services/db-inspector.service';
+import { AuthService } from '../../services/auth.service';
+import { ReportService, ReportDefinition, ReportVariable } from '../../services/report.service';
 import {
   MultiSelectOption,
   ReportsMultiSelectComponent,
 } from '../reports/controls/multi-select/reports-multi-select.component';
 
 export interface EmailScheduleData {
+  /** Chamada de gravacao: o dialog so fecha quando ela conclui com sucesso. */
+  save?: (result: EmailScheduleResult) => Observable<unknown>;
+  source?: ScheduleSource;
+  frequency?: ScheduleFrequency;
+  monthDay?: number | null;
+  reportParams?: Record<string, ReportParamValue>;
   sql: string;
   forceSchedule?: boolean;
   secondSql?: string;
@@ -43,6 +58,10 @@ export interface EmailScheduleData {
 }
 
 export interface EmailScheduleResult {
+  source: ScheduleSource;
+  frequency: ScheduleFrequency;
+  monthDay: number;
+  reportParams: Record<string, ReportParamValue>;
   sql: string;
   secondSql: string;
   compareWithSap: boolean;
@@ -63,7 +82,6 @@ export interface EmailScheduleResult {
   message: string;
   reportId: string;
   attachPdf: boolean;
-  pdfMode: 'report' | 'scheduled_sql';
   pdfTitle: string;
   pdfSubtitle: string;
   pdfIncludeSummary: boolean;
@@ -106,6 +124,68 @@ export function buildComparisonPayload(result: EmailScheduleResult) {
   };
 }
 
+/**
+ * Corpo de criacao/edicao de agendamento no formato da API. Compartilhado pelos tres pontos que
+ * abrem o dialog. Campos exclusivos de SQL (comparacao, opcoes de PDF) so saem com source SQL;
+ * attachPdf e attachXlsx sempre vao explicitos porque o backend assume attachXlsx=true se omitido.
+ */
+export function buildSchedulePayload(result: EmailScheduleResult): EmailSendPayload {
+  const isSql = result.source === 'SQL';
+  const scheduled = Boolean(result.time);
+  return {
+    source: result.source,
+    ...(isSql
+      ? {
+          sql: result.sql,
+          ...buildComparisonPayload(result),
+          pdfTitle: result.attachPdf ? result.pdfTitle || undefined : undefined,
+          pdfSubtitle: result.attachPdf ? result.pdfSubtitle || undefined : undefined,
+          pdfIncludeSummary: result.attachPdf ? result.pdfIncludeSummary : undefined,
+          pdfMaxRows: result.attachPdf ? result.pdfMaxRows : undefined,
+        }
+      : { reportId: result.reportId, reportParams: result.reportParams }),
+    to: result.to,
+    cc: result.cc,
+    subject: result.subject,
+    message: result.message || undefined,
+    attachPdf: result.attachPdf,
+    // O backend recusa SQL + pdfMode 'report'; nesse modo o PDF e gerado a partir do SQL.
+    pdfMode: isSql && result.attachPdf ? 'scheduled_sql' : undefined,
+    attachXlsx: result.attachXlsx,
+    frequency: scheduled ? result.frequency : undefined,
+    time: result.time || undefined,
+    days: scheduled && result.frequency === 'WEEKLY' ? result.days : undefined,
+    monthDay: scheduled && result.frequency === 'MONTHLY' ? result.monthDay : undefined,
+    asDict: true,
+    withDescription: true,
+  };
+}
+
+/** Mensagem do backend (`{message}`) ou a padrao, para o usuario ver o motivo de um 400. */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+  const message = (err as { error?: { message?: unknown } })?.error?.message;
+  return typeof message === 'string' && message.trim() ? message : fallback;
+}
+
+export const RELATIVE_DATE_TOKENS = [
+  { value: '@hoje', label: 'Hoje' },
+  { value: '@ontem', label: 'Ontem' },
+  { value: '@inicio_mes', label: 'Início do mês' },
+  { value: '@fim_mes', label: 'Fim do mês' },
+  { value: '@inicio_mes_anterior', label: 'Início do mês anterior' },
+  { value: '@fim_mes_anterior', label: 'Fim do mês anterior' },
+  { value: '@inicio_semana_anterior', label: 'Início da semana anterior (seg)' },
+  { value: '@fim_semana_anterior', label: 'Fim da semana anterior (dom)' },
+];
+
+const GRUPO_EMAIL =
+  /^[a-z0-9_%+-]+(\.[a-z0-9_%+-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*gruporovema\.com\.br$/;
+
+/** Endereco simples e estrito no dominio gruporovema.com.br (ou subdominio), em minusculas. */
+export function isGrupoEmail(value: string): boolean {
+  return GRUPO_EMAIL.test(value);
+}
+
 const DAYS = [
   { id: 'mon', label: 'Seg' },
   { id: 'tue', label: 'Ter' },
@@ -142,8 +222,14 @@ export class EmailScheduleDialogComponent {
   sendOnlyIfDifferent = true;
   comparisonTitle = '';
   comparisonNote = '';
+  source: ScheduleSource = 'SQL';
+  frequency: ScheduleFrequency = 'WEEKLY';
+  monthDay = 1;
+  reportParams: Record<string, string> = {};
+  multiParams: Record<string, string[]> = {};
+  multiDraft: Record<string, string> = {};
+  multiDraftChoice: Record<string, string> = {};
   attachPdf = false;
-  pdfMode: 'report' | 'scheduled_sql' = 'report';
   pdfTitle = '';
   pdfSubtitle = '';
   pdfIncludeSummary = true;
@@ -164,6 +250,9 @@ export class EmailScheduleDialogComponent {
   secondSqlExpanded = false;
 
   readonly daysOptions = DAYS;
+  readonly relativeDateTokens = RELATIVE_DATE_TOKENS;
+  readonly monthDays = Array.from({ length: 28 }, (_, i) => i + 1);
+  readonly serverTimezone = 'America/Porto_Velho';
   readonly messageVariables = [
     '{{status}}',
     '{{apenas_agromobi}}',
@@ -179,8 +268,18 @@ export class EmailScheduleDialogComponent {
   recipientError = '';
   ccError = '';
   readonly maxRecipients = 30;
-  readonly browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   readonly isEditMode: boolean;
+  readonly showSourceSwitch: boolean;
+  readonly canRunReports: boolean;
+  readonly canSchedule: boolean;
+  readonly canTest: boolean;
+  legacyPdf = false;
+  legacyChoice: 'convert' | 'keepSql' | null = null;
+  saving = false;
+  saveError = '';
+  private reportsRequested = false;
+  private readonly saveFn?: (result: EmailScheduleResult) => Observable<unknown>;
+  reportsLoading = false;
   readonly forceScheduleMode: boolean;
   readonly reports: ReportDefinition[] = [];
   tolerances: ToleranceEntry[] = [];
@@ -198,8 +297,28 @@ export class EmailScheduleDialogComponent {
     private snackBar: MatSnackBar,
     private api: DbInspectorService,
     private reportService: ReportService,
+    auth: AuthService,
   ) {
     this.forceScheduleMode = Boolean(data?.forceSchedule);
+    this.showSourceSwitch = this.forceScheduleMode;
+    this.saveFn = data?.save;
+    this.canRunReports =
+      (auth.hasPermission('REPORT_RUN') && auth.hasPermission('REPORT_READ')) || auth.isAdmin();
+    this.canTest = auth.hasPermission('EMAIL_TEST') || auth.isAdmin();
+    this.canSchedule = auth.hasPermission('EMAIL_SCHEDULE_WRITE') || auth.isAdmin();
+    this.source = data?.source === 'REPORT' ? 'REPORT' : 'SQL';
+    this.legacyPdf =
+      this.source === 'SQL' &&
+      Boolean(data?.attachPdf) &&
+      data?.pdfMode === 'report' &&
+      !!data?.reportId;
+    this.showSourceSwitch = this.showSourceSwitch && !this.legacyPdf;
+    this.frequency = data?.frequency || 'WEEKLY';
+    this.monthDay = Number(data?.monthDay) > 0 ? Number(data?.monthDay) : 1;
+    for (const [key, value] of Object.entries(data?.reportParams || {})) {
+      if (Array.isArray(value)) this.multiParams[key] = value.map(String);
+      else this.reportParams[key] = String(value);
+    }
     this.isEditMode = Boolean(data?.subject || data?.to || data?.cc || data?.days?.length);
     this.sql = (data?.sql || '').trim();
     this.secondSql = (data?.secondSql || '').trim();
@@ -216,7 +335,6 @@ export class EmailScheduleDialogComponent {
     this.comparisonTitle = data?.comparisonTitle || '';
     this.comparisonNote = data?.comparisonNote || '';
     this.attachPdf = Boolean(data?.attachPdf);
-    this.pdfMode = data?.pdfMode === 'scheduled_sql' ? 'scheduled_sql' : 'report';
     this.pdfTitle = data?.pdfTitle || '';
     this.pdfSubtitle = data?.pdfSubtitle || '';
     this.pdfIncludeSummary = data?.pdfIncludeSummary !== false;
@@ -236,9 +354,11 @@ export class EmailScheduleDialogComponent {
     } else {
       this.scheduleEnabled = false;
     }
+    // O envio recorrente por /email/send exige EMAIL_SCHEDULE_WRITE; sem ela so o envio imediato.
+    if (!this.forceScheduleMode && !this.canSchedule) this.scheduleEnabled = false;
     this.tolerances = this.normalizeToleranceEntries(data?.comparisonTolerances);
     this.tolerancePercents = this.normalizeToleranceEntries(data?.comparisonTolerancePercents);
-    this.loadReports();
+    if (this.source === 'REPORT') this.loadReports();
   }
 
   toggleDay(dayId: string) {
@@ -252,11 +372,16 @@ export class EmailScheduleDialogComponent {
   get canSave(): boolean {
     this.validateAdvancedFields();
     const hasSchedule = this.forceScheduleMode || this.scheduleEnabled;
+    const hasSource =
+      this.source === 'SQL'
+        ? Boolean(this.sql.trim())
+        : Boolean(this.reportId) && this.missingRequiredParams.length === 0;
     return Boolean(
-      this.sql.trim() &&
+      hasSource &&
       this.toChips.length &&
       this.subject.trim() &&
-      (!hasSchedule || (this.time && this.days.size)) &&
+      (!this.legacyPdf || this.legacyChoice !== null) &&
+      (!hasSchedule || (this.time && (this.frequency !== 'WEEKLY' || this.days.size))) &&
       !this.recipientError &&
       !this.ccError &&
       !this.compareError &&
@@ -270,7 +395,25 @@ export class EmailScheduleDialogComponent {
   }
 
   get modalTitle(): string {
-    return this.isEditMode ? 'Editar agendamento por SQL' : 'Criar agendamento por SQL';
+    return this.isEditMode ? 'Editar agendamento' : 'Criar agendamento';
+  }
+
+  get selectedReport(): ReportDefinition | undefined {
+    return this.reports.find((report) => report.id === this.reportId);
+  }
+
+  get reportVariables(): ReportVariable[] {
+    return [...(this.selectedReport?.variables || [])].sort((a, b) => a.orderIndex - b.orderIndex);
+  }
+
+  get missingRequiredParams(): ReportVariable[] {
+    return this.reportVariables.filter(
+      (variable) =>
+        variable.required &&
+        (variable.multiple
+          ? !(this.multiParams[variable.key] || []).length
+          : !(this.reportParams[variable.key] || '').trim()),
+    );
   }
 
   get selectedReportName(): string {
@@ -293,32 +436,6 @@ export class EmailScheduleDialogComponent {
     return first.length > 140 ? `${first.slice(0, 140)}...` : first;
   }
 
-  get nextRunPreview(): string {
-    const next = this.calculateNextRunDate();
-    if (!next) return '-';
-    const date = next.toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    const time = next.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return `${date.replace('.', '')} às ${time}`;
-  }
-
-  get nextRunRelative(): string {
-    const next = this.calculateNextRunDate();
-    if (!next) return '';
-    const diffMs = next.getTime() - Date.now();
-    if (diffMs <= 0) return 'agora';
-    const totalMinutes = Math.floor(diffMs / 60000);
-    const days = Math.floor(totalMinutes / (60 * 24));
-    const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-    const minutes = totalMinutes % 60;
-    if (days > 0) return `em ${days}d ${hours}h`;
-    if (hours > 0) return `em ${hours}h ${minutes}min`;
-    return `em ${minutes}min`;
-  }
-
   get currentDayPreset(): 'workdays' | 'everyday' | 'weekend' | 'custom' {
     const has = (d: string) => this.days.has(d);
     const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
@@ -331,6 +448,7 @@ export class EmailScheduleDialogComponent {
   }
 
   cancel() {
+    if (this.saving) return;
     this.dialogRef.close();
   }
 
@@ -369,9 +487,13 @@ export class EmailScheduleDialogComponent {
     this.validateAdvancedFields();
     if (!this.canSave) return;
     const payload: EmailScheduleResult = {
-      sql: this.sql.trim(),
+      source: this.source,
+      frequency: this.frequency,
+      monthDay: Number(this.monthDay) || 1,
+      reportParams: this.source === 'REPORT' ? this.cleanReportParams() : {},
+      sql: this.source === 'SQL' ? this.sql.trim() : '',
       secondSql: this.secondSql.trim(),
-      compareWithSap: this.compareWithSap,
+      compareWithSap: this.source === 'SQL' && this.compareWithSap,
       comparisonKey: this.comparisonKey.trim(),
       comparisonTolerances: this.toToleranceRecord(this.tolerances),
       comparisonTolerancePercents: this.toToleranceRecord(this.tolerancePercents),
@@ -387,9 +509,8 @@ export class EmailScheduleDialogComponent {
       cc: this.ccChips.join(','),
       subject: this.subject.trim(),
       message: this.message.trim(),
-      reportId: this.reportId,
+      reportId: this.source === 'REPORT' ? this.reportId : '',
       attachPdf: this.attachPdf,
-      pdfMode: this.pdfMode,
       pdfTitle: this.pdfTitle.trim(),
       pdfSubtitle: this.pdfSubtitle.trim(),
       pdfIncludeSummary: this.pdfIncludeSummary,
@@ -398,7 +519,25 @@ export class EmailScheduleDialogComponent {
       time: this.forceScheduleMode || this.scheduleEnabled ? this.time : '',
       days: this.forceScheduleMode || this.scheduleEnabled ? Array.from(this.days) : [],
     };
-    this.dialogRef.close(payload);
+    if (!this.saveFn) {
+      this.dialogRef.close(payload);
+      return;
+    }
+    if (this.saving) return;
+    this.saving = true;
+    this.dialogRef.disableClose = true;
+    this.saveError = '';
+    this.saveFn(payload).subscribe({
+      next: () => {
+        this.saving = false;
+        this.dialogRef.close(payload);
+      },
+      error: (err) => {
+        this.saving = false;
+        this.dialogRef.disableClose = false;
+        this.saveError = apiErrorMessage(err, 'Não foi possível salvar. Tente novamente.');
+      },
+    });
   }
 
   toggleCompareWithSap() {
@@ -406,14 +545,97 @@ export class EmailScheduleDialogComponent {
     this.validateAdvancedFields();
   }
 
-  toggleAttachPdf() {
-    this.attachPdf = !this.attachPdf;
+  /** Agendamento antigo (SQL + PDF de relatorio): o usuario decide explicitamente como segue. */
+  chooseLegacy(choice: 'convert' | 'keepSql') {
+    if (choice === 'convert' && !this.canRunReports) return;
+    this.legacyChoice = choice;
+    this.setSource(choice === 'convert' ? 'REPORT' : 'SQL');
+  }
+
+  setSource(source: ScheduleSource) {
+    this.source = source;
+    if (source === 'REPORT') this.loadReports();
     this.validateAdvancedFields();
   }
 
-  setPdfMode(mode: 'report' | 'scheduled_sql') {
-    this.pdfMode = mode;
-    this.validateAdvancedFields();
+  onReportChange(id: string) {
+    this.reportId = id;
+    this.reportParams = {};
+    this.multiParams = {};
+    for (const variable of this.reportVariables) {
+      if (variable.defaultValue == null) continue;
+      if (variable.multiple) this.multiParams[variable.key] = [variable.defaultValue];
+      else this.reportParams[variable.key] = variable.defaultValue;
+    }
+  }
+
+  /** Para variaveis de data: 'fixed' ou o token relativo escolhido. */
+  dateChoice(key: string): string {
+    const value = this.reportParams[key] || '';
+    return value.startsWith('@') ? value : 'fixed';
+  }
+
+  setDateChoice(key: string, choice: string) {
+    this.reportParams[key] = choice === 'fixed' ? '' : choice;
+  }
+
+  inputTypeFor(variable: ReportVariable): string {
+    if (variable.type === 'number') return 'number';
+    if (variable.type === 'datetime') return 'datetime-local';
+    return 'text';
+  }
+
+  draftChoice(key: string): string {
+    return this.multiDraftChoice[key] || 'fixed';
+  }
+
+  /** Valores de variaveis multiplas sao itens separados: virgulas dentro de um valor sao preservadas. */
+  addMultiItem(variable: ReportVariable) {
+    const key = variable.key;
+    const choice = this.draftChoice(key);
+    const value =
+      variable.type === 'date' && choice !== 'fixed' ? choice : (this.multiDraft[key] || '').trim();
+    if (!value) return;
+    const list = (this.multiParams[key] ||= []);
+    if (!list.includes(value)) list.push(value);
+    this.multiDraft[key] = '';
+  }
+
+  removeMultiItem(key: string, index: number) {
+    this.multiParams[key]?.splice(index, 1);
+  }
+
+  paramItemLabel(item: string): string {
+    return this.relativeDateTokens.find((t) => t.value === item)?.label || item;
+  }
+
+  /** Strings salvas antes de existir lista (legado) viram um unico item nas variaveis multiplas. */
+  private normalizeLoadedParams() {
+    for (const variable of this.reportVariables) {
+      const legacy = (this.reportParams[variable.key] || '').trim();
+      if (variable.multiple && legacy && !this.multiParams[variable.key]) {
+        this.multiParams[variable.key] = [legacy];
+      }
+      if (variable.multiple) delete this.reportParams[variable.key];
+    }
+  }
+
+  private cleanReportParams(): Record<string, ReportParamValue> {
+    // Sem o relatorio carregado (ex.: nao e mais agendavel) preserva o que ja estava gravado.
+    const keys = this.selectedReport
+      ? this.reportVariables.map((variable) => variable.key)
+      : [...Object.keys(this.reportParams), ...Object.keys(this.multiParams)];
+    const out: Record<string, ReportParamValue> = {};
+    for (const key of keys) {
+      const items = this.multiParams[key];
+      if (items?.length) {
+        out[key] = [...items];
+        continue;
+      }
+      const value = (this.reportParams[key] || '').trim();
+      if (value) out[key] = value;
+    }
+    return out;
   }
 
   addTolerance() {
@@ -544,7 +766,10 @@ export class EmailScheduleDialogComponent {
 
     const invalid = emails.find((email) => !this.isValidEmail(email));
     if (invalid) {
-      this.setRecipientError(target, `E-mail inválido: ${invalid}`);
+      this.setRecipientError(
+        target,
+        `E-mail inválido ou fora do domínio gruporovema.com.br: ${invalid}`,
+      );
       return;
     }
     this.setRecipientError(target, '');
@@ -573,7 +798,7 @@ export class EmailScheduleDialogComponent {
   }
 
   private isValidEmail(value: string): boolean {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    return isGrupoEmail(value);
   }
 
   private setRecipientError(target: 'to' | 'cc', message: string) {
@@ -581,36 +806,24 @@ export class EmailScheduleDialogComponent {
     else this.ccError = message;
   }
 
-  private calculateNextRunDate(): Date | null {
-    if (!this.scheduleEnabled || !this.time || !this.days.size) return null;
-    const [hoursRaw, minutesRaw] = this.time.split(':');
-    const hours = Number(hoursRaw);
-    const minutes = Number(minutesRaw);
-    if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
-
-    const weekdayMap = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    const now = new Date();
-    for (let offset = 0; offset < 8; offset++) {
-      const candidate = new Date(now);
-      candidate.setSeconds(0, 0);
-      candidate.setDate(now.getDate() + offset);
-      candidate.setHours(hours, minutes, 0, 0);
-      const dayCode = weekdayMap[candidate.getDay()];
-      if (!this.days.has(dayCode)) continue;
-      if (candidate <= now) continue;
-      return candidate;
-    }
-    return null;
-  }
-
   private loadReports() {
-    this.reportService.listReports().subscribe({
+    if (this.reportsRequested || !this.canRunReports) return;
+    this.reportsRequested = true;
+    this.reportsLoading = true;
+    this.reportService.listSchedulableReports().subscribe({
       next: (reports) => {
         this.reports.splice(0, this.reports.length, ...(reports || []));
+        this.normalizeLoadedParams();
+        this.reportsLoading = false;
       },
-      error: () => {
-        this.snackBar.open('Nao foi possivel carregar relatórios para anexo em PDF.', 'OK', {
-          duration: 2200,
+      error: (err) => {
+        this.reportsLoading = false;
+        const fallback =
+          err?.status === 403
+            ? 'Você não tem permissão para agendar relatórios.'
+            : 'Não foi possível carregar os relatórios.';
+        this.snackBar.open(apiErrorMessage(err, fallback), 'OK', {
+          duration: 3000,
         });
       },
     });
@@ -650,15 +863,11 @@ export class EmailScheduleDialogComponent {
     this.pdfError = '';
     this.toleranceError = '';
 
-    if (this.compareWithSap && !this.secondSql.trim()) {
+    if (this.source === 'SQL' && this.compareWithSap && !this.secondSql.trim()) {
       this.compareError = 'Informe o SQL da fonte SAP para comparar.';
     }
 
-    if (this.attachPdf && this.pdfMode === 'report' && !this.reportId.trim()) {
-      this.pdfError = 'Selecione um relatório para anexar PDF.';
-    }
-
-    if (this.attachPdf) {
+    if (this.source === 'SQL' && this.attachPdf) {
       const maxRows = Number(this.pdfMaxRows);
       if (!Number.isFinite(maxRows) || maxRows <= 0) {
         this.pdfError = 'Informe um limite de linhas para PDF maior que zero.';
@@ -678,7 +887,7 @@ export class EmailScheduleDialogComponent {
       this.toleranceError = 'Tolerâncias devem ter campo e valor numérico >= 0.';
     }
 
-    if (this.compareWithSap && !this.compareError) {
+    if (this.source === 'SQL' && this.compareWithSap && !this.compareError) {
       if (
         this.parseColumnList(this.comparisonColumnsText).length &&
         this.parseColumnList(this.comparisonIgnoreColumnsText).length
