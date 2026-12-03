@@ -1,7 +1,7 @@
-import { Component, Inject } from '@angular/core';
+import { Component, DoCheck, Inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable } from 'rxjs';
+import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
@@ -13,11 +13,18 @@ import {
   ScheduleSource,
 } from '../../services/db-inspector.service';
 import { AuthService } from '../../services/auth.service';
-import { ReportService, ReportDefinition, ReportVariable } from '../../services/report.service';
+import {
+  ReportService,
+  ReportDefinition,
+  ReportVariable,
+  ReportVariableOption,
+} from '../../services/report.service';
 import {
   MultiSelectOption,
   ReportsMultiSelectComponent,
 } from '../reports/controls/multi-select/reports-multi-select.component';
+
+import { buildParamsForOptions, parseVariableValue } from '../reports/core/reports.component.utils';
 
 export interface EmailScheduleData {
   /** Chamada de gravacao: o dialog so fecha quando ela conclui com sucesso. */
@@ -129,6 +136,44 @@ export function buildComparisonPayload(result: EmailScheduleResult) {
  * abrem o dialog. Campos exclusivos de SQL (comparacao, opcoes de PDF) so saem com source SQL;
  * attachPdf e attachXlsx sempre vao explicitos porque o backend assume attachXlsx=true se omitido.
  */
+/** Valor digitado -> string canonica aceita pela API (BigDecimal, LocalDate, LocalDateTime ISO). */
+export function canonicalManualValue(
+  type: ReportVariable['type'],
+  raw: string,
+  label: string,
+): { value?: string; error?: string } {
+  const text = raw.trim();
+  const invalid = (what: string) => ({ error: `Valor inválido para ${label}: ${what}.` });
+  if (type === 'number') {
+    if (!/^[+-]?\d+(\.\d+)?$/.test(text))
+      return invalid('esperado número decimal (ex.: 12 ou -3.5)');
+    return { value: text.replace(/^\+/, '') };
+  }
+  if (type === 'date' || type === 'datetime') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(text);
+    const [y, mo, d, h = '00', mi = '00', sec = '00'] = (m?.slice(1) ?? []) as string[];
+    const day = new Date(Date.UTC(+y, +mo - 1, +d));
+    const real =
+      !!m &&
+      day.getUTCFullYear() === +y &&
+      day.getUTCMonth() === +mo - 1 &&
+      day.getUTCDate() === +d &&
+      +h < 24 &&
+      +mi < 60 &&
+      +sec < 60;
+    if (type === 'date') {
+      return real && m![4] === undefined
+        ? { value: `${y}-${mo}-${d}` }
+        : invalid('esperado yyyy-MM-dd');
+    }
+    return real && m![4] !== undefined
+      ? { value: `${y}-${mo}-${d}T${h}:${mi}:${sec}` }
+      : invalid('esperado yyyy-MM-ddTHH:mm[:ss]');
+  }
+  const parsed = parseVariableValue(type, text, '', false, label);
+  return parsed.error ? { error: parsed.error } : { value: text };
+}
+
 export function buildSchedulePayload(result: EmailScheduleResult): EmailSendPayload {
   const isSql = result.source === 'SQL';
   const scheduled = Boolean(result.time);
@@ -178,6 +223,37 @@ export const RELATIVE_DATE_TOKENS = [
   { value: '@fim_semana_anterior', label: 'Fim da semana anterior (dom)' },
 ];
 
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Token relativo (@hoje...) -> data ISO local; null se nao for um token conhecido. */
+export function resolveRelativeDate(token: string, now = new Date()): string | null {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  const monday = d - ((now.getDay() + 6) % 7);
+  switch (token) {
+    case '@hoje':
+      return iso(now);
+    case '@ontem':
+      return iso(new Date(y, m, d - 1));
+    case '@inicio_mes':
+      return iso(new Date(y, m, 1));
+    case '@fim_mes':
+      return iso(new Date(y, m + 1, 0));
+    case '@inicio_mes_anterior':
+      return iso(new Date(y, m - 1, 1));
+    case '@fim_mes_anterior':
+      return iso(new Date(y, m, 0));
+    case '@inicio_semana_anterior':
+      return iso(new Date(y, m, monday - 7));
+    case '@fim_semana_anterior':
+      return iso(new Date(y, m, monday - 1));
+    default:
+      return null;
+  }
+}
+
 const GRUPO_EMAIL =
   /^[a-z0-9_%+-]+(\.[a-z0-9_%+-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*gruporovema\.com\.br$/;
 
@@ -209,7 +285,7 @@ const DAYS = [
   templateUrl: './email-schedule-dialog.html',
   styleUrls: ['./email-schedule-dialog.css'],
 })
-export class EmailScheduleDialogComponent {
+export class EmailScheduleDialogComponent implements DoCheck, OnDestroy {
   sql = '';
   secondSql = '';
   compareWithSap = false;
@@ -251,6 +327,31 @@ export class EmailScheduleDialogComponent {
 
   readonly daysOptions = DAYS;
   readonly relativeDateTokens = RELATIVE_DATE_TOKENS;
+  readonly dateChoiceOptions: MultiSelectOption[] = [
+    ...RELATIVE_DATE_TOKENS.map((t) => ({ value: t.value, label: t.label })),
+    { value: 'fixed', label: 'Data específica…' },
+  ];
+  /** Variaveis de data (unicas) em que o usuario escolheu "Data especifica" e ainda nao digitou a data. */
+  dateFixed: Record<string, boolean> = {};
+  readonly booleanOptions: MultiSelectOption[] = [
+    { value: 'true', label: 'Sim' },
+    { value: 'false', label: 'Não' },
+  ];
+  /** Listas de opcoes das variaveis com optionsSql, como na tela de execucao. */
+  optionsByKey: Record<string, MultiSelectOption[]> = {};
+  optionsLoading: Record<string, boolean> = {};
+  optionsError: Record<string, boolean> = {};
+  /** Lista cortada no limite: valores alem dele so entram por digitacao. */
+  optionsTruncated: Record<string, boolean> = {};
+  manualDraft: Record<string, string> = {};
+  readonly optionsLimit = 100;
+  private readonly destroy$ = new Subject<void>();
+  private destroyed = false;
+  manualError: Record<string, string> = {};
+  private optionsSubs = new Map<string, Subscription>();
+  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  private optionsSignature: Record<string, string> = {};
+  private paramsSnapshot = '';
   readonly monthDays = Array.from({ length: 28 }, (_, i) => i + 1);
   readonly serverTimezone = 'America/Porto_Velho';
   readonly messageVariables = [
@@ -469,6 +570,7 @@ export class EmailScheduleDialogComponent {
         subject: this.subject.trim() || 'Teste de agendamento',
         message: 'Este é um e-mail de teste do agendamento de SQL.',
       })
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
           this.snackBar.open(`Teste enviado para ${this.toChips.length} destinatário(s).`, 'OK', {
@@ -484,6 +586,7 @@ export class EmailScheduleDialogComponent {
 
   save() {
     this.flushPendingInputs();
+    if (this.source === 'REPORT' && !this.flushManualDrafts()) return;
     this.validateAdvancedFields();
     if (!this.canSave) return;
     const payload: EmailScheduleResult = {
@@ -527,17 +630,19 @@ export class EmailScheduleDialogComponent {
     this.saving = true;
     this.dialogRef.disableClose = true;
     this.saveError = '';
-    this.saveFn(payload).subscribe({
-      next: () => {
-        this.saving = false;
-        this.dialogRef.close(payload);
-      },
-      error: (err) => {
-        this.saving = false;
-        this.dialogRef.disableClose = false;
-        this.saveError = apiErrorMessage(err, 'Não foi possível salvar. Tente novamente.');
-      },
-    });
+    this.saveFn(payload)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.saving = false;
+          this.dialogRef.close(payload);
+        },
+        error: (err) => {
+          this.saving = false;
+          this.dialogRef.disableClose = false;
+          this.saveError = apiErrorMessage(err, 'Não foi possível salvar. Tente novamente.');
+        },
+      });
   }
 
   toggleCompareWithSap() {
@@ -562,21 +667,201 @@ export class EmailScheduleDialogComponent {
     this.reportId = id;
     this.reportParams = {};
     this.multiParams = {};
+    this.optionsByKey = {};
+    this.optionsLoading = {};
+    this.optionsError = {};
+    this.optionsTruncated = {};
+    this.manualDraft = {};
+    this.manualError = {};
+    this.cancelOptionRequests();
+    this.optionsSignature = {};
+    this.dateFixed = {};
     for (const variable of this.reportVariables) {
       if (variable.defaultValue == null) continue;
       if (variable.multiple) this.multiParams[variable.key] = [variable.defaultValue];
       else this.reportParams[variable.key] = variable.defaultValue;
     }
+    this.reloadOptions();
+  }
+
+  hasOptions(variable: ReportVariable): boolean {
+    return !!variable.optionsSql?.trim();
+  }
+
+  /** Valores atuais; multiplos como array para preservar virgulas dentro de um valor. Datas relativas viram ISO so aqui. */
+  private optionInputs(): Record<string, string | string[]> {
+    const inputs: Record<string, string | string[]> = {};
+    for (const v of this.reportVariables) {
+      const items = v.multiple ? this.multiParams[v.key] || [] : [this.reportParams[v.key] || ''];
+      inputs[v.key] = items.map((item) =>
+        v.type === 'date' ? (resolveRelativeDate(item) ?? item) : item,
+      );
+    }
+    return inputs;
+  }
+
+  /** Recarrega as listas cujos parametros (os das outras variaveis) mudaram; cada campo cancela a requisicao anterior. */
+  reloadOptions() {
+    const reportId = this.reportId;
+    if (!reportId || this.destroyed) return;
+    const inputs = this.optionInputs();
+    for (const variable of this.reportVariables) {
+      const key = variable.key;
+      if (!this.hasOptions(variable)) continue;
+      const params = buildParamsForOptions(this.reportVariables, inputs, key);
+      const signature = JSON.stringify(params);
+      if (this.optionsSignature[key] === signature) continue;
+      this.optionsSubs.get(key)?.unsubscribe();
+      this.optionsSignature[key] = signature;
+      this.optionsLoading[key] = true;
+      this.optionsError[key] = false;
+      this.optionsSubs.set(
+        key,
+        this.reportService.listVariableOptions(reportId, key, params, this.optionsLimit).subscribe({
+          next: (opts) => {
+            this.optionsByKey[key] = this.withSavedValues(
+              variable,
+              opts.map((o) => ({ value: String(o.valor ?? ''), label: String(o.descricao ?? '') })),
+            );
+            this.setTruncated(key, opts.length >= this.optionsLimit);
+            this.optionsLoading[key] = false;
+          },
+          error: () => {
+            // Sem assinatura, a proxima mudanca (ou "Tentar novamente") busca de novo.
+            delete this.optionsSignature[key];
+            this.optionsByKey[key] = this.withSavedValues(variable, []);
+            this.optionsError[key] = true;
+            this.optionsLoading[key] = false;
+          },
+        }),
+      );
+    }
+  }
+
+  /** Sincrono: assim que os parametros de uma lista mudam, a lista antiga deixa de ser oferecida. */
+  private invalidateStaleOptions() {
+    if (!this.reportId) return;
+    const inputs = this.optionInputs();
+    for (const variable of this.reportVariables) {
+      const key = variable.key;
+      if (!this.hasOptions(variable)) continue;
+      const signature = JSON.stringify(buildParamsForOptions(this.reportVariables, inputs, key));
+      if (this.optionsSignature[key] === signature) continue;
+      this.optionsSubs.get(key)?.unsubscribe();
+      delete this.optionsSignature[key];
+      this.optionsError[key] = false;
+      this.optionsLoading[key] = true;
+      this.optionsByKey[key] = this.withSavedValues(variable, []);
+    }
+  }
+
+  /** Sem a lista cortada nao ha entrada manual: rascunho e erro pendentes sao descartados. */
+  private setTruncated(key: string, truncated: boolean) {
+    this.optionsTruncated[key] = truncated;
+    if (truncated) return;
+    this.manualDraft[key] = '';
+    this.manualError[key] = '';
+  }
+
+  retryOptions(key: string) {
+    delete this.optionsSignature[key];
+    this.reloadOptions();
+  }
+
+  /** Valor fora da lista cortada: entra como selecionado (rotulo = valor). */
+  addManualValue(variable: ReportVariable): boolean {
+    const key = variable.key;
+    const raw = (this.manualDraft[key] || '').trim();
+    if (!raw) return true;
+    const checked = canonicalManualValue(variable.type, raw, variable.label || key);
+    if (checked.error) {
+      this.manualError[key] = checked.error;
+      return false;
+    }
+    const value = checked.value!;
+    this.manualError[key] = '';
+    if (variable.multiple) {
+      const list = (this.multiParams[key] ||= []);
+      if (!list.includes(value)) list.push(value);
+    } else {
+      this.reportParams[key] = value;
+    }
+    this.manualDraft[key] = '';
+    this.optionsByKey[key] = this.withSavedValues(variable, this.optionsByKey[key] || []);
+    return true;
+  }
+
+  /** Rascunhos manuais pendentes entram no salvar; um invalido bloqueia (erro no campo). */
+  private flushManualDrafts(): boolean {
+    let ok = true;
+    for (const variable of this.reportVariables) {
+      if (!this.optionsTruncated[variable.key]) continue;
+      if (!this.addManualValue(variable)) ok = false;
+    }
+    return ok;
+  }
+
+  ngDoCheck() {
+    const snapshot = JSON.stringify([this.reportParams, this.multiParams]);
+    if (snapshot === this.paramsSnapshot) return;
+    this.paramsSnapshot = snapshot;
+    this.invalidateStaleOptions();
+    // Debounce: digitacao em campos de texto nao dispara uma requisicao por tecla.
+    if (this.reloadTimer) clearTimeout(this.reloadTimer);
+    this.reloadTimer = setTimeout(() => {
+      this.reloadTimer = null;
+      this.reloadOptions();
+    }, 300);
+  }
+
+  ngOnDestroy() {
+    this.destroyed = true;
+    this.destroy$.next();
+    this.destroy$.complete();
+    if (this.reloadTimer) clearTimeout(this.reloadTimer);
+    this.cancelOptionRequests();
+  }
+
+  private cancelOptionRequests() {
+    this.optionsSubs.forEach((sub) => sub.unsubscribe());
+    this.optionsSubs.clear();
+  }
+
+  /** Valores salvos fora da lista continuam visiveis (rotulo = valor) e nao se perdem ao editar. */
+  private withSavedValues(variable: ReportVariable, options: MultiSelectOption[]) {
+    const saved = variable.multiple
+      ? this.multiParams[variable.key] || []
+      : [this.reportParams[variable.key] || ''];
+    const known = new Set(options.map((o) => o.value));
+    const extra = saved.filter((v) => v && !known.has(v)).map((v) => ({ value: v, label: v }));
+    return [...extra, ...options];
+  }
+
+  onMultiDateChoice(variable: ReportVariable, choice: string) {
+    this.multiDraftChoice[variable.key] = choice;
+    if (choice === 'fixed') return;
+    this.addMultiItem(variable);
+    this.multiDraftChoice[variable.key] = '';
+  }
+
+  onMultiDateValue(variable: ReportVariable, value: string) {
+    this.multiDraft[variable.key] = value;
+    this.addMultiItem(variable);
+    this.multiDraftChoice[variable.key] = '';
   }
 
   /** Para variaveis de data: 'fixed' ou o token relativo escolhido. */
   dateChoice(key: string): string {
     const value = this.reportParams[key] || '';
-    return value.startsWith('@') ? value : 'fixed';
+    if (value.startsWith('@')) return value;
+    return value || this.dateFixed[key] ? 'fixed' : '';
   }
 
   setDateChoice(key: string, choice: string) {
-    this.reportParams[key] = choice === 'fixed' ? '' : choice;
+    this.dateFixed[key] = choice === 'fixed';
+    if (choice !== 'fixed' || (this.reportParams[key] || '').startsWith('@')) {
+      this.reportParams[key] = choice === 'fixed' ? '' : choice;
+    }
   }
 
   inputTypeFor(variable: ReportVariable): string {
@@ -586,7 +871,7 @@ export class EmailScheduleDialogComponent {
   }
 
   draftChoice(key: string): string {
-    return this.multiDraftChoice[key] || 'fixed';
+    return this.multiDraftChoice[key] || '';
   }
 
   /** Valores de variaveis multiplas sao itens separados: virgulas dentro de um valor sao preservadas. */
@@ -594,7 +879,9 @@ export class EmailScheduleDialogComponent {
     const key = variable.key;
     const choice = this.draftChoice(key);
     const value =
-      variable.type === 'date' && choice !== 'fixed' ? choice : (this.multiDraft[key] || '').trim();
+      variable.type === 'date' && choice && choice !== 'fixed'
+        ? choice
+        : (this.multiDraft[key] || '').trim();
     if (!value) return;
     const list = (this.multiParams[key] ||= []);
     if (!list.includes(value)) list.push(value);
@@ -685,6 +972,7 @@ export class EmailScheduleDialogComponent {
         comparisonValueColumn: this.comparisonValueColumn.trim() || undefined,
         sampleLimit: 20,
       })
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (result) => {
           this.previewResult = result;
@@ -810,23 +1098,27 @@ export class EmailScheduleDialogComponent {
     if (this.reportsRequested || !this.canRunReports) return;
     this.reportsRequested = true;
     this.reportsLoading = true;
-    this.reportService.listSchedulableReports().subscribe({
-      next: (reports) => {
-        this.reports.splice(0, this.reports.length, ...(reports || []));
-        this.normalizeLoadedParams();
-        this.reportsLoading = false;
-      },
-      error: (err) => {
-        this.reportsLoading = false;
-        const fallback =
-          err?.status === 403
-            ? 'Você não tem permissão para agendar relatórios.'
-            : 'Não foi possível carregar os relatórios.';
-        this.snackBar.open(apiErrorMessage(err, fallback), 'OK', {
-          duration: 3000,
-        });
-      },
-    });
+    this.reportService
+      .listSchedulableReports()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (reports) => {
+          this.reports.splice(0, this.reports.length, ...(reports || []));
+          this.normalizeLoadedParams();
+          this.reloadOptions();
+          this.reportsLoading = false;
+        },
+        error: (err) => {
+          this.reportsLoading = false;
+          const fallback =
+            err?.status === 403
+              ? 'Você não tem permissão para agendar relatórios.'
+              : 'Não foi possível carregar os relatórios.';
+          this.snackBar.open(apiErrorMessage(err, fallback), 'OK', {
+            duration: 3000,
+          });
+        },
+      });
   }
 
   private normalizeToleranceEntries(

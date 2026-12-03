@@ -1,4 +1,9 @@
-import { formatVariableLabel, summarizeFilterValue } from './reports.component.utils';
+import {
+  buildParamsForOptions,
+  buildRunParams,
+  formatVariableLabel,
+  summarizeFilterValue,
+} from './reports.component.utils';
 import { ReportVariable } from '../../../services/report.service';
 
 describe('formatVariableLabel', () => {
@@ -72,5 +77,99 @@ describe('summarizeFilterValue', () => {
     const multi = variable({ multiple: true });
     expect(summarizeFilterValue(multi, '1,2', '', labels)).toBe('A01, A02');
     expect(summarizeFilterValue(multi, '1,2,3,4,5', '', labels)).toBe('A01, A02, A03 e mais 2');
+  });
+});
+
+describe('datetime enviado no formato ISO com T (backend LocalDateTime.parse)', () => {
+  const dt = (multiple: boolean, key = 'dh') =>
+    ({
+      key,
+      label: key,
+      type: 'datetime',
+      required: false,
+      multiple,
+      defaultValue: null,
+      orderIndex: 0,
+    }) as ReportVariable;
+
+  it('tela de execucao: unico e multiplo, de datetime-local, espaco ou ISO', () => {
+    const single = buildRunParams([dt(false)], { dh: '2026-11-04T08:30' });
+    expect(single.params).toEqual({ dh: '2026-11-04T08:30:00' });
+    const spaced = buildRunParams([dt(false)], { dh: '2026-11-04 08:30:15' });
+    expect(spaced.params).toEqual({ dh: '2026-11-04T08:30:15' });
+    const multi = buildRunParams([dt(true)], { dh: '2026-11-04T08:30,2026-11-05 09:00:00' });
+    expect(multi.params).toEqual({ dh: ['2026-11-04T08:30:00', '2026-11-05T09:00:00'] });
+  });
+
+  it('opcoes: unico e multiplo (string e array) seguem o mesmo formato', () => {
+    expect(buildParamsForOptions([dt(false)], { dh: '2026-11-04T08:30' }, 'x')).toEqual({
+      dh: '2026-11-04T08:30:00',
+    });
+    expect(
+      buildParamsForOptions([dt(true)], { dh: '2026-11-04T08:30,2026-11-05T09:00' }, 'x'),
+    ).toEqual({
+      dh: ['2026-11-04T08:30:00', '2026-11-05T09:00:00'],
+    });
+  });
+
+  it('fracao de segundos e preservada (espaco ou T) e offset invalido e rejeitado', () => {
+    const run = (v: string) => buildRunParams([dt(false)], { dh: v });
+    expect(run('2026-11-04T08:30:00.123').params).toEqual({ dh: '2026-11-04T08:30:00.123' });
+    expect(run('2026-11-04 08:30:15.123456789').params).toEqual({
+      dh: '2026-11-04T08:30:15.123456789',
+    });
+    expect(run('2026-11-04T08:30:00.5-04:00').params).toEqual({
+      dh: '2026-11-04T08:30:00.5-04:00',
+    });
+    expect(buildParamsForOptions([dt(false)], { dh: '2026-11-04T08:30:00.123' }, 'x')).toEqual({
+      dh: '2026-11-04T08:30:00.123',
+    });
+    expect(run('2026-02-30T08:30:00Z').error).toBeTruthy();
+    expect(run('2026-11-04T08:30:00+25:00').error).toBeTruthy();
+  });
+
+  it('offset/Z segue intacto e local nao passa pelo fuso do navegador', () => {
+    const run = (v: string) => buildRunParams([dt(false)], { dh: v }).params;
+    expect(run('2026-11-04T08:30:00-04:00')).toEqual({ dh: '2026-11-04T08:30:00-04:00' });
+    expect(run('2026-11-04T08:30:00Z')).toEqual({ dh: '2026-11-04T08:30:00Z' });
+    expect(buildParamsForOptions([dt(false)], { dh: '2026-11-04T08:30:00-04:00' }, 'x')).toEqual({
+      dh: '2026-11-04T08:30:00-04:00',
+    });
+    expect(buildRunParams([dt(false)], { dh: '2026-02-30T08:30' }).error).toBeTruthy();
+  });
+});
+
+describe('numero sem perda de precisao', () => {
+  const num = (multiple: boolean) =>
+    ({
+      key: 'n',
+      label: 'n',
+      type: 'number',
+      required: false,
+      multiple,
+      defaultValue: null,
+      orderIndex: 0,
+    }) as ReportVariable;
+
+  it('expoente e decimais fora da precisao seguem como texto', () => {
+    const run = (n: string) => buildParamsForOptions([num(false)], { n }, 'x');
+    expect(run('9.007199254740993e15')).toEqual({ n: '9.007199254740993e15' });
+    expect(run('1e-325')).toEqual({ n: '1e-325' });
+    expect(run('1e3')).toEqual({ n: '1e3' });
+    expect(run('-0.5')).toEqual({ n: -0.5 });
+    expect(buildRunParams([num(false)], { n: '1e3' }).params).toEqual({ n: '1e3' });
+    expect(run('abc')).toEqual({});
+  });
+
+  it('inteiro grande segue como texto; decimal comum e inteiro seguro continuam numeros', () => {
+    expect(buildParamsForOptions([num(false)], { n: '9007199254740993' }, 'x')).toEqual({
+      n: '9007199254740993',
+    });
+    expect(
+      buildParamsForOptions([num(true)], { n: ['9007199254740993', '0.1', '5'] }, 'x'),
+    ).toEqual({
+      n: ['9007199254740993', 0.1, 5],
+    });
+    expect(buildRunParams([num(false)], { n: '0.1' }).params).toEqual({ n: 0.1 });
   });
 });

@@ -154,3 +154,13 @@
 .multi-select.multi-select--sm .multi-select__item {
   min-height: 28px;
 }
+
+.multi-select--plain .multi-select__list {
+  overflow-x: hidden;
+}
+
+.multi-select--plain .multi-select__item-action {
+  white-space: normal;
+  text-overflow: clip;
+  padding: 6px 0;
+}

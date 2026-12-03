@@ -155,94 +155,167 @@
             (selectedValueChange)="onReportChange($event)"
           ></app-reports-multi-select>
           <small>
-            Selecionado: {{ selectedReportName }}. Só aparecem relatórios publicados com modelo de
-            PDF que você pode executar.
+            {{ reportId ? 'Selecionado: ' + selectedReportName + '. ' : '' }}Só aparecem relatórios
+            publicados com modelo de PDF que você pode executar.
           </small>
         </label>
-        <div class="grid" *ngIf="reportVariables.length">
+        <div class="grid grid--params" *ngIf="reportVariables.length">
           <div class="field" *ngFor="let variable of reportVariables">
             <span>{{ variable.label || variable.key }}{{ variable.required ? ' *' : '' }}</span>
-            <ng-container *ngIf="variable.multiple; else singleParam">
-              <div class="chips-input">
-                <span
-                  class="chip"
-                  *ngFor="let item of multiParams[variable.key] || []; let i = index"
-                >
-                  {{ paramItemLabel(item) }}
+            <ng-container *ngIf="hasOptions(variable); else noOptions">
+              <app-reports-multi-select
+                *ngIf="variable.multiple; else singleOption"
+                [ariaLabel]="variable.label || variable.key"
+                [keyboardSelect]="true"
+                [options]="optionsByKey[variable.key] || []"
+                [selectedValues]="multiParams[variable.key] || []"
+                [loading]="!!optionsLoading[variable.key]"
+                [disabled]="!!optionsLoading[variable.key]"
+                placeholder="Selecione opções"
+                (selectedValuesChange)="multiParams[variable.key] = $event"
+              ></app-reports-multi-select>
+              <ng-template #singleOption>
+                <app-reports-multi-select
+                  mode="single"
+                  [ariaLabel]="variable.label || variable.key"
+                  [keyboardSelect]="true"
+                  [options]="optionsByKey[variable.key] || []"
+                  [selectedValue]="reportParams[variable.key] || ''"
+                  [loading]="!!optionsLoading[variable.key]"
+                  [disabled]="!!optionsLoading[variable.key]"
+                  placeholder="Selecione"
+                  (selectedValueChange)="reportParams[variable.key] = $event"
+                ></app-reports-multi-select>
+              </ng-template>
+              <small class="error-text" *ngIf="optionsError[variable.key]" role="alert">
+                Não foi possível carregar as opções.
+                <button type="button" class="link-button" (click)="retryOptions(variable.key)">
+                  Tentar novamente
+                </button>
+              </small>
+              <div class="manual-entry" *ngIf="optionsTruncated[variable.key]">
+                <small>Lista limitada a {{ optionsLimit }} opções. Para outro valor, digite:</small>
+                <div class="manual-entry__row">
+                  <input
+                    class="ui-input"
+                    type="text"
+                    autocomplete="off"
+                    [ngModel]="manualDraft[variable.key] || ''"
+                    (ngModelChange)="
+                      manualDraft[variable.key] = $event; manualError[variable.key] = ''
+                    "
+                    (keydown.enter)="$event.preventDefault(); addManualValue(variable)"
+                    [attr.aria-label]="'Valor manual para ' + (variable.label || variable.key)"
+                  />
                   <button
                     type="button"
-                    (click)="removeMultiItem(variable.key, i)"
-                    aria-label="Remover valor"
+                    class="manual-entry__add"
+                    (click)="addManualValue(variable)"
+                    [attr.aria-label]="
+                      'Adicionar valor manual para ' + (variable.label || variable.key)
+                    "
                   >
-                    ×
+                    Adicionar
                   </button>
-                </span>
+                </div>
+                <small class="error-text" *ngIf="manualError[variable.key]" role="alert">
+                  {{ manualError[variable.key] }}
+                </small>
               </div>
-              <div class="grid">
-                <select
-                  *ngIf="variable.type === 'date'"
-                  class="ui-input"
-                  [ngModel]="draftChoice(variable.key)"
-                  (ngModelChange)="multiDraftChoice[variable.key] = $event"
-                  [attr.aria-label]="'Tipo de data para ' + variable.label"
-                >
-                  <option value="fixed">Data fixa</option>
-                  <option *ngFor="let t of relativeDateTokens" [value]="t.value">
-                    {{ t.label }}
-                  </option>
-                </select>
-                <input
-                  *ngIf="variable.type !== 'date' || draftChoice(variable.key) === 'fixed'"
-                  class="ui-input"
-                  [type]="variable.type === 'date' ? 'date' : inputTypeFor(variable)"
-                  [(ngModel)]="multiDraft[variable.key]"
-                  (keydown.enter)="$event.preventDefault(); addMultiItem(variable)"
-                  placeholder="Digite um valor e pressione Enter"
-                  autocomplete="off"
-                />
-                <button type="button" class="link-btn" (click)="addMultiItem(variable)">
-                  Adicionar
-                </button>
-              </div>
-              <small>Cada valor é um item; vírgulas dentro do valor são mantidas.</small>
             </ng-container>
-            <ng-template #singleParam>
-              <ng-container *ngIf="variable.type === 'date'; else plainParam">
-                <select
-                  class="ui-input"
-                  [ngModel]="dateChoice(variable.key)"
-                  (ngModelChange)="setDateChoice(variable.key, $event)"
-                  [attr.aria-label]="'Tipo de data para ' + variable.label"
+            <ng-template #noOptions>
+              <ng-container *ngIf="variable.type === 'date'; else notDate">
+                <div
+                  class="chip-list"
+                  *ngIf="variable.multiple && (multiParams[variable.key] || []).length"
                 >
-                  <option value="fixed">Data fixa</option>
-                  <option *ngFor="let t of relativeDateTokens" [value]="t.value">
-                    {{ t.label }}
-                  </option>
-                </select>
+                  <span class="chip" *ngFor="let item of multiParams[variable.key]; let i = index">
+                    {{ paramItemLabel(item) }}
+                    <button
+                      type="button"
+                      (click)="removeMultiItem(variable.key, i)"
+                      aria-label="Remover valor"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </div>
+                <app-reports-multi-select
+                  mode="single"
+                  [ariaLabel]="variable.label || variable.key"
+                  [keyboardSelect]="true"
+                  [searchable]="false"
+                  placeholder="Selecione o período"
+                  [options]="dateChoiceOptions"
+                  [selectedValue]="
+                    variable.multiple ? draftChoice(variable.key) : dateChoice(variable.key)
+                  "
+                  (selectedValueChange)="
+                    variable.multiple
+                      ? onMultiDateChoice(variable, $event)
+                      : setDateChoice(variable.key, $event)
+                  "
+                ></app-reports-multi-select>
                 <input
-                  *ngIf="dateChoice(variable.key) === 'fixed'"
+                  *ngIf="variable.multiple && draftChoice(variable.key) === 'fixed'"
+                  class="ui-input"
+                  type="date"
+                  [ngModel]="multiDraft[variable.key] || ''"
+                  (ngModelChange)="onMultiDateValue(variable, $event)"
+                  [attr.aria-label]="'Data específica para ' + variable.label"
+                />
+                <input
+                  *ngIf="!variable.multiple && dateChoice(variable.key) === 'fixed'"
                   class="ui-input"
                   type="date"
                   [(ngModel)]="reportParams[variable.key]"
+                  [attr.aria-label]="'Data específica para ' + variable.label"
                 />
               </ng-container>
-              <ng-template #plainParam>
-                <select
-                  *ngIf="variable.type === 'boolean'; else textParam"
-                  class="ui-input"
-                  [(ngModel)]="reportParams[variable.key]"
-                >
-                  <option value="">Selecione</option>
-                  <option value="true">Sim</option>
-                  <option value="false">Não</option>
-                </select>
-                <ng-template #textParam>
+              <ng-template #notDate>
+                <div class="chips-input" *ngIf="variable.multiple; else singleValue">
+                  <span
+                    class="chip"
+                    *ngFor="let item of multiParams[variable.key] || []; let i = index"
+                  >
+                    {{ item }}
+                    <button
+                      type="button"
+                      (click)="removeMultiItem(variable.key, i)"
+                      aria-label="Remover valor"
+                    >
+                      ×
+                    </button>
+                  </span>
                   <input
                     class="ui-input"
                     [type]="inputTypeFor(variable)"
-                    [(ngModel)]="reportParams[variable.key]"
+                    [(ngModel)]="multiDraft[variable.key]"
+                    (keydown.enter)="$event.preventDefault(); addMultiItem(variable)"
+                    (blur)="addMultiItem(variable)"
+                    placeholder="Digite e pressione Enter"
                     autocomplete="off"
                   />
+                </div>
+                <ng-template #singleValue>
+                  <app-reports-multi-select
+                    *ngIf="variable.type === 'boolean'; else textParam"
+                    mode="single"
+                    [ariaLabel]="variable.label || variable.key"
+                    [keyboardSelect]="true"
+                    [options]="booleanOptions"
+                    [selectedValue]="reportParams[variable.key] || ''"
+                    placeholder="Selecione"
+                    (selectedValueChange)="reportParams[variable.key] = $event"
+                  ></app-reports-multi-select>
+                  <ng-template #textParam>
+                    <input
+                      class="ui-input"
+                      [type]="inputTypeFor(variable)"
+                      [(ngModel)]="reportParams[variable.key]"
+                      autocomplete="off"
+                    />
+                  </ng-template>
                 </ng-template>
               </ng-template>
             </ng-template>
@@ -600,7 +673,7 @@
           <span>Agendar envio</span>
         </label>
       </div>
-      <div class="grid" *ngIf="forceScheduleMode || scheduleEnabled">
+      <div class="grid grid--schedule" *ngIf="forceScheduleMode || scheduleEnabled">
         <div class="field">
           <span>Frequência</span>
           <div class="pdf-mode-switch">
@@ -632,8 +705,9 @@
         </div>
 
         <label class="field">
-          <span>Horário (fuso do servidor, {{ serverTimezone }})</span>
+          <span>Horário</span>
           <input class="ui-input" type="time" [(ngModel)]="time" />
+          <small class="tz-note">Fuso do servidor ({{ serverTimezone }}).</small>
         </label>
 
         <label class="field" *ngIf="frequency === 'MONTHLY'">
@@ -690,7 +764,6 @@
       <small *ngIf="!forceScheduleMode && !scheduleEnabled"
         >Desativado: o envio será imediato (sem horário no payload).</small
       >
-      <small class="tz-note">O horário vale no fuso do servidor ({{ serverTimezone }}).</small>
     </section>
   </div>
 
