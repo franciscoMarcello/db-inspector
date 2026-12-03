@@ -113,7 +113,12 @@
               </label>
             </div>
             <button type="button" [disabled]="loading" (click)="runAll()">Executar tudo (/query/all)</button>
-            <button type="button" [disabled]="loading" (click)="openScheduleDialog()">Agendar envio por e-mail</button>
+            <button
+              type="button"
+              *ngIf="canSendEmail"
+              [disabled]="loading"
+              (click)="openScheduleDialog()"
+            >Agendar envio por e-mail</button>
           </div>
         </div>
         <div class="menu-wrap">

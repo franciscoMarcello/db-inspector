@@ -7,14 +7,15 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
 import { DbInspectorService } from '../../services/db-inspector.service';
 import { ReportConnectionSource, ReportService } from '../../services/report.service';
-import { finalize } from 'rxjs/operators';
+import { finalize, tap } from 'rxjs/operators';
 import { Observable } from 'rxjs';
 import { SnippetStorageService, QuerySnippet } from '../../services/snippet-storage.service';
 import { QueryParam, QueryParamsDialog } from '../query-params-dialog/query-params-dialog';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 import {
-  buildComparisonPayload,
+  buildSchedulePayload,
   EmailScheduleDialogComponent,
   EmailScheduleResult,
 } from '../email-schedules/email-schedule-dialog';
@@ -104,6 +105,7 @@ export class QueryRunnerComponent
     private dialog: MatDialog,
     private router: Router,
     private reportService: ReportService,
+    private auth: AuthService,
   ) {
     this.editorLogic = new QueryRunnerEditorLogic(this);
     this.snippetsLogic = new QueryRunnerSnippetsLogic(this, snippetsStore);
@@ -570,54 +572,34 @@ export class QueryRunnerComponent
     this.snack(`Snippet "${existing.name}" atualizado.`);
   }
 
+  get canSendEmail(): boolean {
+    return this.auth.hasPermission('EMAIL_SEND') || this.auth.isAdmin();
+  }
+
   openScheduleDialog() {
     this.closeAllMenus();
-    const dialogRef = this.dialog.open(EmailScheduleDialogComponent, {
-      data: { sql: this.query ?? '' },
+    this.dialog.open(EmailScheduleDialogComponent, {
       width: '1024px',
       maxWidth: '98vw',
-    });
-
-    dialogRef.afterClosed().subscribe((result?: EmailScheduleResult) => {
-      if (!result) return;
-      const payload = {
-        sql: result.sql,
-        ...buildComparisonPayload(result),
-        to: result.to,
-        cc: result.cc,
-        subject: result.subject,
-        message: result.message || undefined,
-        reportId: result.reportId || undefined,
-        attachPdf: result.attachPdf,
-        pdfMode: result.attachPdf ? result.pdfMode : undefined,
-        pdfTitle: result.pdfTitle || undefined,
-        pdfSubtitle: result.pdfSubtitle || undefined,
-        pdfIncludeSummary: result.attachPdf ? result.pdfIncludeSummary : undefined,
-        pdfMaxRows: result.attachPdf ? result.pdfMaxRows : undefined,
-        attachXlsx: result.attachXlsx,
-        time: result.time || undefined,
-        days: result.days?.length ? result.days : undefined,
-        asDict: true,
-        withDescription: true,
-      };
-
-      this.api.sendEmail(payload).subscribe({
-        next: (res) => {
-          if (res.status === 'scheduled') {
-            const nxt = res.nextRun ? `Próxima: ${res.nextRun}` : '';
-            this.snack(`Agendado com sucesso. ${nxt}`);
-          } else if (res.status === 'skipped') {
-            this.snack('Envio ignorado: sem dados ou sem divergência.');
-          } else {
-            this.snack('Relatório enviado por e-mail.');
-          }
-        },
-        error: () => {
-          this.snack('Falha ao agendar ou enviar.');
-        },
-      });
+      data: {
+        sql: this.query ?? '',
+        save: (result: EmailScheduleResult) =>
+          this.api.sendEmail(buildSchedulePayload(result)).pipe(
+            tap((res) => {
+              if (res.status === 'scheduled') {
+                const nxt = res.nextRun ? `Próxima: ${res.nextRun}` : '';
+                this.snack(`Agendado com sucesso. ${nxt}`);
+              } else if (res.status === 'skipped') {
+                this.snack('Envio ignorado: sem dados ou sem divergência.');
+              } else {
+                this.snack('Relatório enviado por e-mail.');
+              }
+            }),
+          ),
+      },
     });
   }
+
   moveSnippetToFolder(id: string) {
     this.snippetsLogic.moveSnippetToFolder(id);
   }

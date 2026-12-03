@@ -1,11 +1,17 @@
 <div class="wrap" (click)="$event.stopPropagation()">
   <header class="header">
     <div>
-      <p class="eyebrow">Agenda por SQL</p>
+      <p class="eyebrow">Envio por e-mail</p>
       <h3>{{ modalTitle }}</h3>
-      <p class="muted">Defina quando e para quem enviar o resultado desta consulta.</p>
+      <p class="muted">Defina o que enviar, quando e para quem.</p>
     </div>
-    <button type="button" class="icon-btn" (click)="cancel()" aria-label="Fechar">
+    <button
+      type="button"
+      class="icon-btn"
+      [disabled]="saving"
+      (click)="cancel()"
+      aria-label="Fechar"
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.3 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.29-6.3z"
@@ -26,7 +32,7 @@
             class="ui-input"
             type="text"
             [(ngModel)]="subject"
-            placeholder="Relatorio - SQL"
+            placeholder="Relatório de vendas"
             autocomplete="off"
           />
           <small>Use um texto claro para identificar o relatorio.</small>
@@ -61,23 +67,264 @@
 
     <section class="section">
       <div class="section-head">
-        <h4>2. Consulta principal</h4>
-        <button type="button" class="link-btn" (click)="toggleSqlExpanded()">
+        <h4>2. Origem dos dados</h4>
+        <button
+          type="button"
+          class="link-btn"
+          *ngIf="source === 'SQL'"
+          (click)="toggleSqlExpanded()"
+        >
           {{ sqlExpanded ? 'Recolher SQL' : 'Expandir SQL' }}
         </button>
       </div>
-      <div class="sql-preview" *ngIf="!sqlExpanded">
-        <code>{{ sqlSnippet }}</code>
+      <div class="field" *ngIf="legacyPdf">
+        <span>Agendamento antigo com PDF de relatório: escolha como continuar *</span>
+        <div class="pdf-mode-switch">
+          <button
+            type="button"
+            class="preset"
+            [class.active]="legacyChoice === 'convert'"
+            [disabled]="!canRunReports"
+            (click)="chooseLegacy('convert')"
+          >
+            Converter para origem Relatório
+          </button>
+          <button
+            type="button"
+            class="preset"
+            [class.active]="legacyChoice === 'keepSql'"
+            (click)="chooseLegacy('keepSql')"
+          >
+            Manter origem SQL com PDF em tabela
+          </button>
+        </div>
+        <small>
+          Converter: o PDF usa o modelo do relatório; o PDF e o Excel passam a vir dos dados do
+          relatório, não do SQL; a comparação com SAP é removida; é preciso preencher os parâmetros.
+        </small>
+        <small>
+          Manter SQL: continuam o SQL, o Excel e a comparação com SAP; o PDF vira uma tabela
+          genérica do resultado do SQL.
+        </small>
+        <small class="error-text" *ngIf="!canRunReports">
+          Sem permissão para relatórios: só é possível manter a origem SQL.
+        </small>
+        <small class="error-text" *ngIf="!legacyChoice">Escolha uma opção para poder salvar.</small>
       </div>
-      <label class="field" *ngIf="sqlExpanded">
-        <span>SQL</span>
-        <textarea
-          class="ui-textarea"
-          [(ngModel)]="sql"
-          rows="5"
-          placeholder="SELECT * FROM pedidos WHERE status = 'PENDING';"
-        ></textarea>
-      </label>
+      <div class="pdf-mode-switch" *ngIf="showSourceSwitch">
+        <button
+          type="button"
+          class="preset"
+          [class.active]="source === 'SQL'"
+          (click)="setSource('SQL')"
+        >
+          SQL
+        </button>
+        <button
+          type="button"
+          class="preset"
+          *ngIf="canRunReports || source === 'REPORT'"
+          [class.active]="source === 'REPORT'"
+          (click)="setSource('REPORT')"
+        >
+          Relatório
+        </button>
+      </div>
+      <ng-container *ngIf="source === 'SQL'">
+        <div class="sql-preview" *ngIf="!sqlExpanded">
+          <code>{{ sqlSnippet }}</code>
+        </div>
+        <label class="field" *ngIf="sqlExpanded">
+          <span>SQL</span>
+          <textarea
+            class="ui-textarea"
+            [(ngModel)]="sql"
+            rows="5"
+            placeholder="SELECT * FROM pedidos WHERE status = 'PENDING';"
+          ></textarea>
+        </label>
+      </ng-container>
+      <ng-container *ngIf="source === 'REPORT'">
+        <label class="field">
+          <span>Relatório</span>
+          <app-reports-multi-select
+            [options]="reportOptions"
+            mode="single"
+            [selectedValue]="reportId"
+            [placeholder]="reportsLoading ? 'Carregando...' : 'Selecione'"
+            (selectedValueChange)="onReportChange($event)"
+          ></app-reports-multi-select>
+          <small>
+            {{ reportId ? 'Selecionado: ' + selectedReportName + '. ' : '' }}Só aparecem relatórios
+            publicados com modelo de PDF que você pode executar.
+          </small>
+        </label>
+        <div class="grid grid--params" *ngIf="reportVariables.length">
+          <div class="field" *ngFor="let variable of reportVariables">
+            <span>{{ variable.label || variable.key }}{{ variable.required ? ' *' : '' }}</span>
+            <ng-container *ngIf="hasOptions(variable); else noOptions">
+              <app-reports-multi-select
+                *ngIf="variable.multiple; else singleOption"
+                [ariaLabel]="variable.label || variable.key"
+                [keyboardSelect]="true"
+                [options]="optionsByKey[variable.key] || []"
+                [selectedValues]="multiParams[variable.key] || []"
+                [loading]="!!optionsLoading[variable.key]"
+                [disabled]="!!optionsLoading[variable.key]"
+                placeholder="Selecione opções"
+                (selectedValuesChange)="multiParams[variable.key] = $event"
+              ></app-reports-multi-select>
+              <ng-template #singleOption>
+                <app-reports-multi-select
+                  mode="single"
+                  [ariaLabel]="variable.label || variable.key"
+                  [keyboardSelect]="true"
+                  [options]="optionsByKey[variable.key] || []"
+                  [selectedValue]="reportParams[variable.key] || ''"
+                  [loading]="!!optionsLoading[variable.key]"
+                  [disabled]="!!optionsLoading[variable.key]"
+                  placeholder="Selecione"
+                  (selectedValueChange)="reportParams[variable.key] = $event"
+                ></app-reports-multi-select>
+              </ng-template>
+              <small class="error-text" *ngIf="optionsError[variable.key]" role="alert">
+                Não foi possível carregar as opções.
+                <button type="button" class="link-button" (click)="retryOptions(variable.key)">
+                  Tentar novamente
+                </button>
+              </small>
+              <div class="manual-entry" *ngIf="optionsTruncated[variable.key]">
+                <small>Lista limitada a {{ optionsLimit }} opções. Para outro valor, digite:</small>
+                <div class="manual-entry__row">
+                  <input
+                    class="ui-input"
+                    type="text"
+                    autocomplete="off"
+                    [ngModel]="manualDraft[variable.key] || ''"
+                    (ngModelChange)="
+                      manualDraft[variable.key] = $event; manualError[variable.key] = ''
+                    "
+                    (keydown.enter)="$event.preventDefault(); addManualValue(variable)"
+                    [attr.aria-label]="'Valor manual para ' + (variable.label || variable.key)"
+                  />
+                  <button
+                    type="button"
+                    class="manual-entry__add"
+                    (click)="addManualValue(variable)"
+                    [attr.aria-label]="
+                      'Adicionar valor manual para ' + (variable.label || variable.key)
+                    "
+                  >
+                    Adicionar
+                  </button>
+                </div>
+                <small class="error-text" *ngIf="manualError[variable.key]" role="alert">
+                  {{ manualError[variable.key] }}
+                </small>
+              </div>
+            </ng-container>
+            <ng-template #noOptions>
+              <ng-container *ngIf="variable.type === 'date'; else notDate">
+                <div
+                  class="chip-list"
+                  *ngIf="variable.multiple && (multiParams[variable.key] || []).length"
+                >
+                  <span class="chip" *ngFor="let item of multiParams[variable.key]; let i = index">
+                    {{ paramItemLabel(item) }}
+                    <button
+                      type="button"
+                      (click)="removeMultiItem(variable.key, i)"
+                      aria-label="Remover valor"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </div>
+                <app-reports-multi-select
+                  mode="single"
+                  [ariaLabel]="variable.label || variable.key"
+                  [keyboardSelect]="true"
+                  [searchable]="false"
+                  placeholder="Selecione o período"
+                  [options]="dateChoiceOptions"
+                  [selectedValue]="
+                    variable.multiple ? draftChoice(variable.key) : dateChoice(variable.key)
+                  "
+                  (selectedValueChange)="
+                    variable.multiple
+                      ? onMultiDateChoice(variable, $event)
+                      : setDateChoice(variable.key, $event)
+                  "
+                ></app-reports-multi-select>
+                <input
+                  *ngIf="variable.multiple && draftChoice(variable.key) === 'fixed'"
+                  class="ui-input"
+                  type="date"
+                  [ngModel]="multiDraft[variable.key] || ''"
+                  (ngModelChange)="onMultiDateValue(variable, $event)"
+                  [attr.aria-label]="'Data específica para ' + variable.label"
+                />
+                <input
+                  *ngIf="!variable.multiple && dateChoice(variable.key) === 'fixed'"
+                  class="ui-input"
+                  type="date"
+                  [(ngModel)]="reportParams[variable.key]"
+                  [attr.aria-label]="'Data específica para ' + variable.label"
+                />
+              </ng-container>
+              <ng-template #notDate>
+                <div class="chips-input" *ngIf="variable.multiple; else singleValue">
+                  <span
+                    class="chip"
+                    *ngFor="let item of multiParams[variable.key] || []; let i = index"
+                  >
+                    {{ item }}
+                    <button
+                      type="button"
+                      (click)="removeMultiItem(variable.key, i)"
+                      aria-label="Remover valor"
+                    >
+                      ×
+                    </button>
+                  </span>
+                  <input
+                    class="ui-input"
+                    [type]="inputTypeFor(variable)"
+                    [(ngModel)]="multiDraft[variable.key]"
+                    (keydown.enter)="$event.preventDefault(); addMultiItem(variable)"
+                    (blur)="addMultiItem(variable)"
+                    placeholder="Digite e pressione Enter"
+                    autocomplete="off"
+                  />
+                </div>
+                <ng-template #singleValue>
+                  <app-reports-multi-select
+                    *ngIf="variable.type === 'boolean'; else textParam"
+                    mode="single"
+                    [ariaLabel]="variable.label || variable.key"
+                    [keyboardSelect]="true"
+                    [options]="booleanOptions"
+                    [selectedValue]="reportParams[variable.key] || ''"
+                    placeholder="Selecione"
+                    (selectedValueChange)="reportParams[variable.key] = $event"
+                  ></app-reports-multi-select>
+                  <ng-template #textParam>
+                    <input
+                      class="ui-input"
+                      [type]="inputTypeFor(variable)"
+                      [(ngModel)]="reportParams[variable.key]"
+                      autocomplete="off"
+                    />
+                  </ng-template>
+                </ng-template>
+              </ng-template>
+            </ng-template>
+          </div>
+        </div>
+        <small class="error-text" *ngIf="reportId && missingRequiredParams.length">
+          Preencha os campos obrigatórios (*).
+        </small>
+      </ng-container>
     </section>
 
     <section class="section">
@@ -106,7 +353,9 @@
             />
           </div>
           <small class="error-text" *ngIf="recipientError">{{ recipientError }}</small>
-          <small *ngIf="!recipientError">Obrigatório. Você pode adicionar múltiplos e-mails.</small>
+          <small *ngIf="!recipientError"
+            >Obrigatório. Somente e-mails @gruporovema.com.br (e subdomínios) são aceitos.</small
+          >
         </label>
 
         <label class="field">
@@ -135,7 +384,7 @@
       </div>
     </section>
 
-    <section class="section">
+    <section class="section" *ngIf="source === 'SQL'">
       <div class="section-head">
         <h4>4. Comparar com SAP</h4>
         <button type="button" class="link-btn" (click)="toggleCompareWithSap()">
@@ -199,10 +448,6 @@
       <label class="check-row" *ngIf="compareWithSap">
         <input type="checkbox" [(ngModel)]="sendOnlyIfDifferent" />
         <span>Enviar somente quando houver divergência</span>
-      </label>
-      <label class="check-row" *ngIf="compareWithSap">
-        <input type="checkbox" [(ngModel)]="attachXlsx" />
-        <span>Anexar XLSX da comparação</span>
       </label>
       <small *ngIf="compareWithSap">
         Quando ativo, o e-mail será enviado em formato executivo com resumo da comparação.
@@ -364,47 +609,23 @@
 
     <section class="section">
       <div class="section-head">
-        <h4>5. Anexo em PDF</h4>
-        <button type="button" class="link-btn" (click)="toggleAttachPdf()">
-          {{ attachPdf ? 'Desativar' : 'Ativar' }}
-        </button>
+        <h4>{{ source === 'SQL' ? '5. Anexos' : '4. Anexos' }}</h4>
       </div>
-      <small>{{
-        attachPdf ? 'Anexo PDF ativado.' : 'Ative para anexar PDF Jasper do relatório.'
-      }}</small>
-      <div class="field" *ngIf="attachPdf">
-        <span>Modo do PDF</span>
-        <div class="pdf-mode-switch">
-          <button
-            type="button"
-            class="preset"
-            [class.active]="pdfMode === 'report'"
-            (click)="setPdfMode('report')"
-          >
-            Relatório
-          </button>
-          <button
-            type="button"
-            class="preset"
-            [class.active]="pdfMode === 'scheduled_sql'"
-            (click)="setPdfMode('scheduled_sql')"
-          >
-            SQL agendado
-          </button>
-        </div>
-      </div>
-      <label class="field" *ngIf="attachPdf && pdfMode === 'report'">
-        <span>Relatório</span>
-        <app-reports-multi-select
-          [options]="reportOptions"
-          mode="single"
-          [selectedValue]="reportId"
-          placeholder="Selecione"
-          (selectedValueChange)="reportId = $event"
-        ></app-reports-multi-select>
-        <small>Selecionado: {{ selectedReportName }}</small>
+      <label class="check-row">
+        <input type="checkbox" [(ngModel)]="attachPdf" (ngModelChange)="onToleranceChange()" />
+        <span>Anexar PDF</span>
       </label>
-      <div class="grid" *ngIf="attachPdf && pdfMode === 'scheduled_sql'">
+      <label class="check-row">
+        <input type="checkbox" [(ngModel)]="attachXlsx" />
+        <span>Anexar Excel (XLSX)</span>
+      </label>
+      <small *ngIf="source === 'REPORT'">
+        O PDF usa o modelo do relatório e o Excel traz os mesmos dados.
+      </small>
+      <small *ngIf="source === 'SQL' && compareWithSap && attachXlsx">
+        Anexo esperado: comparacao-agromobi-sap.xlsx com abas resumo, diferencas, agromobi e sap.
+      </small>
+      <div class="grid" *ngIf="source === 'SQL' && attachPdf">
         <label class="field">
           <span>Título do PDF (opcional)</span>
           <input
@@ -427,7 +648,14 @@
         </label>
         <label class="field">
           <span>Máximo de linhas no PDF</span>
-          <input class="ui-input" type="number" min="1" step="1" [(ngModel)]="pdfMaxRows" />
+          <input
+            class="ui-input"
+            type="number"
+            min="1"
+            step="1"
+            [(ngModel)]="pdfMaxRows"
+            (ngModelChange)="onToleranceChange()"
+          />
         </label>
         <label class="check-row">
           <input type="checkbox" [(ngModel)]="pdfIncludeSummary" />
@@ -439,19 +667,58 @@
 
     <section class="section">
       <div class="section-head">
-        <h4>6. Agendamento</h4>
-        <label class="check-row" *ngIf="!forceScheduleMode">
+        <h4>{{ source === 'SQL' ? '6. Agendamento' : '5. Agendamento' }}</h4>
+        <label class="check-row" *ngIf="!forceScheduleMode && canSchedule">
           <input type="checkbox" [(ngModel)]="scheduleEnabled" />
           <span>Agendar envio</span>
         </label>
       </div>
-      <div class="grid" *ngIf="forceScheduleMode || scheduleEnabled">
+      <div class="grid grid--schedule" *ngIf="forceScheduleMode || scheduleEnabled">
+        <div class="field">
+          <span>Frequência</span>
+          <div class="pdf-mode-switch">
+            <button
+              type="button"
+              class="preset"
+              [class.active]="frequency === 'DAILY'"
+              (click)="frequency = 'DAILY'"
+            >
+              Diária
+            </button>
+            <button
+              type="button"
+              class="preset"
+              [class.active]="frequency === 'WEEKLY'"
+              (click)="frequency = 'WEEKLY'"
+            >
+              Semanal
+            </button>
+            <button
+              type="button"
+              class="preset"
+              [class.active]="frequency === 'MONTHLY'"
+              (click)="frequency = 'MONTHLY'"
+            >
+              Mensal
+            </button>
+          </div>
+        </div>
+
         <label class="field">
           <span>Horário</span>
           <input class="ui-input" type="time" [(ngModel)]="time" />
+          <small class="tz-note">Fuso do servidor ({{ serverTimezone }}).</small>
         </label>
 
-        <div class="field">
+        <label class="field" *ngIf="frequency === 'MONTHLY'">
+          <span>Dia do mês</span>
+          <select class="ui-input" [(ngModel)]="monthDay">
+            <option *ngFor="let d of monthDays" [ngValue]="d">{{ d }}</option>
+          </select>
+          <small>Até o dia 28, para valer em todos os meses.</small>
+        </label>
+
+        <div class="field" *ngIf="frequency === 'WEEKLY'">
           <span>Dias da semana</span>
           <div class="days-preset">
             <button
@@ -490,28 +757,24 @@
               {{ d.label }}
             </button>
           </div>
-          <small>Selecione os dias em que a consulta será executada.</small>
+          <small>Selecione os dias em que o envio será feito.</small>
         </div>
       </div>
 
-      <div class="next-run-preview">
-        <strong>Próxima execução:</strong>
-        <span>{{ nextRunPreview }}</span>
-        <small *ngIf="nextRunRelative">({{ nextRunRelative }})</small>
-      </div>
       <small *ngIf="!forceScheduleMode && !scheduleEnabled"
-        >Desativado: o envio será imediato (sem time/days no payload).</small
+        >Desativado: o envio será imediato (sem horário no payload).</small
       >
-      <small class="tz-note">Fuso horário: {{ browserTimezone }}</small>
     </section>
   </div>
 
   <footer class="actions">
-    <button type="button" class="btn btn--primary" [disabled]="!canSave" (click)="save()">
-      Salvar agendamento
+    <small class="error-text" role="alert" *ngIf="saveError">{{ saveError }}</small>
+    <button type="button" class="btn btn--primary" [disabled]="!canSave || saving" (click)="save()">
+      {{ saving ? 'Salvando...' : 'Salvar agendamento' }}
     </button>
     <button
       type="button"
+      *ngIf="canTest"
       class="btn btn--secondary btn--test"
       (click)="sendTest()"
       [disabled]="sendingTest || !canSendTest"
@@ -519,6 +782,8 @@
     >
       {{ sendingTest ? 'Enviando teste...' : '✉ Enviar teste' }}
     </button>
-    <button type="button" class="btn btn--ghost" (click)="cancel()">Cancelar</button>
+    <button type="button" class="btn btn--ghost" [disabled]="saving" (click)="cancel()">
+      Cancelar
+    </button>
   </footer>
 </div>

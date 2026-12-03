@@ -159,13 +159,6 @@ export function normalizeFileName(value: string): string {
     .replace(/[^a-z0-9-]/g, '');
 }
 
-export function formatDateTime(value: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())} ${pad(
-    value.getHours(),
-  )}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`;
-}
-
 export function displayVariableOption(value: ReportVariableOption | string | null): string {
   if (!value) return '';
   if (typeof value === 'string') return value;
@@ -199,13 +192,28 @@ export function filterVariableOptionItems(
 
 export function buildParamsForOptions(
   vars: ReportVariable[],
-  inputs: Record<string, string>,
+  inputs: Record<string, string | string[]>,
   excludeKey: string,
 ): Record<string, unknown> {
   const params: Record<string, unknown> = {};
   for (const v of vars) {
     if (v.key === excludeKey) continue;
-    const raw = (inputs[v.key] ?? '').trim();
+    const input = inputs[v.key] ?? '';
+    // Array: itens ja separados (virgulas dentro de um valor sao preservadas).
+    if (Array.isArray(input)) {
+      const items = input.map((i) => i.trim()).filter(Boolean);
+      if (!items.length) continue;
+      const values: unknown[] = [];
+      let failed = false;
+      for (const item of items) {
+        const one = parseSingleVariableValue(v.type, item, v.label || v.key);
+        if (one.error) failed = true;
+        else values.push(one.value);
+      }
+      if (!failed) params[v.key] = v.multiple ? values : values[0];
+      continue;
+    }
+    const raw = input.trim();
     if (!raw) continue;
     const parsed = parseVariableValue(v.type, raw, v.key, v.multiple, v.label || v.key);
     if (!parsed.error && parsed.value !== undefined) params[v.key] = parsed.value;
@@ -641,6 +649,11 @@ function parseSingleVariableValue(
     if (!Number.isFinite(n)) {
       return { error: `Valor inválido para ${label}: esperado número.` };
     }
+    // Decimal (inclusive com expoente) que Number nao devolve igual ao texto segue como texto: backend le BigDecimal.
+    const text = raw.trim();
+    if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(text) && String(n) !== text) {
+      return { value: text };
+    }
     return { value: n };
   }
 
@@ -659,14 +672,28 @@ function parseSingleVariableValue(
   }
 
   if (type === 'datetime') {
-    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)) return { value: raw };
-    const fromLocal = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)
-      ? new Date(`${raw}:00`)
-      : new Date(raw);
-    if (Number.isNaN(fromLocal.getTime())) {
-      return { error: `Valor inválido para ${label}: esperado datetime ISO.` };
+    // Sem Date: nada passa pelo fuso do navegador; fracao e offset/Z seguem como digitados.
+    const m =
+      /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d{1,9})?)?(Z|[+-](\d{2}):(\d{2}))?$/.exec(
+        raw,
+      );
+    if (m) {
+      const [, y, mo, d, h, mi, sec = '00', frac = '', zone = '', oh = '00', om = '00'] = m;
+      const day = new Date(Date.UTC(+y, +mo - 1, +d));
+      if (
+        day.getUTCFullYear() === +y &&
+        day.getUTCMonth() === +mo - 1 &&
+        day.getUTCDate() === +d &&
+        +h < 24 &&
+        +mi < 60 &&
+        +sec < 60 &&
+        +oh <= 18 &&
+        +om < 60
+      ) {
+        return { value: `${y}-${mo}-${d}T${h}:${mi}:${sec}${frac}${zone}` };
+      }
     }
-    return { value: formatDateTime(fromLocal) };
+    return { error: `Valor inválido para ${label}: esperado datetime ISO.` };
   }
 
   return { value: raw };

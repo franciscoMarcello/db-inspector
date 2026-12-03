@@ -422,6 +422,13 @@ export class ReportService {
       .pipe(map((res) => this.normalizeReports(res)));
   }
 
+  /** Somente relatorios publicados, com template PDF, que o usuario pode executar. */
+  listSchedulableReports(): Observable<ReportDefinition[]> {
+    return this.http
+      .get<any>(`${this.base}/reports`, { params: { schedulable: true } })
+      .pipe(map((res) => this.normalizeReports(res)));
+  }
+
   createReport(payload: ReportCreateInput): Observable<ReportDefinition> {
     const variables = (payload.variables || []).map((variable) => this.toVariablePayload(variable));
     return this.http

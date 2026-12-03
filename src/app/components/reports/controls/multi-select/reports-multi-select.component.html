@@ -4,6 +4,7 @@
   [class.disabled]="disabled"
   [class.multi-select--single]="mode === 'single'"
   [class.multi-select--sm]="size === 'sm'"
+  [class.multi-select--plain]="!searchable"
 >
   <button
     type="button"
@@ -11,6 +12,7 @@
     [attr.aria-expanded]="open"
     [attr.aria-controls]="panelId"
     [attr.aria-haspopup]="'listbox'"
+    [attr.aria-label]="triggerLabel"
     (keydown)="onTriggerKeydown($event)"
     (click)="toggleOpen()"
     [disabled]="disabled"
@@ -24,10 +26,12 @@
     *ngIf="open"
     [id]="panelId"
     role="listbox"
+    [attr.aria-label]="ariaLabel || null"
+    [attr.aria-multiselectable]="mode === 'multiple'"
     [attr.aria-activedescendant]="activeDescendantId"
     (click)="$event.stopPropagation()"
   >
-    <div class="multi-select__toolbar">
+    <div class="multi-select__toolbar" *ngIf="searchable">
       <input
         type="text"
         class="multi-select__search"
@@ -49,7 +53,11 @@
     </div>
 
     <div class="multi-select__list" *ngIf="!loading; else loadingTpl">
-      <div class="multi-select__item" *ngFor="let opt of filteredOptions; let i = index" [class.is-highlighted]="highlightedIndex === i">
+      <div
+        class="multi-select__item"
+        *ngFor="let opt of filteredOptions; let i = index"
+        [class.is-highlighted]="highlightedIndex === i"
+      >
         <input
           *ngIf="mode === 'multiple'"
           type="checkbox"

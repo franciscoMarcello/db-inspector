@@ -1,5 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, EventEmitter, HostListener, Input, Output, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnChanges,
+  Output,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 export type MultiSelectOption = {
@@ -14,7 +23,7 @@ export type MultiSelectOption = {
   templateUrl: './reports-multi-select.component.html',
   styleUrls: ['./reports-multi-select.component.css'],
 })
-export class ReportsMultiSelectComponent {
+export class ReportsMultiSelectComponent implements OnChanges {
   private static nextPanelId = 0;
   private readonly el = inject(ElementRef<HTMLElement>);
   @Input() options: MultiSelectOption[] = [];
@@ -25,6 +34,12 @@ export class ReportsMultiSelectComponent {
   @Input() size: 'md' | 'sm' = 'md';
   @Input() disabled = false;
   @Input() loading = false;
+  /** Opt-in: Enter/Space selecionam a opcao em destaque. Desligado, mantem o comportamento original. */
+  @Input() keyboardSelect = false;
+  /** Nome acessivel do controle (rotulo do campo); o valor atual e anexado. */
+  @Input() ariaLabel = '';
+  /** false: lista curta, sem busca/limpar e com rotulos quebrando linha. */
+  @Input() searchable = true;
   @Output() selectedValuesChange = new EventEmitter<string[]>();
   @Output() selectedValueChange = new EventEmitter<string>();
 
@@ -33,6 +48,17 @@ export class ReportsMultiSelectComponent {
   open = false;
   searchTerm = '';
   highlightedIndex = -1;
+
+  /** Desabilitado ou carregando: o painel fecha e nenhuma acao altera a selecao. */
+  get blocked(): boolean {
+    return this.disabled || this.loading;
+  }
+
+  ngOnChanges() {
+    if (!this.blocked) return;
+    this.open = false;
+    this.highlightedIndex = -1;
+  }
 
   get filteredOptions(): MultiSelectOption[] {
     const term = this.searchTerm.trim().toLowerCase();
@@ -58,8 +84,14 @@ export class ReportsMultiSelectComponent {
     return `${this.selectedCount} selecionados`;
   }
 
+  get triggerLabel(): string | null {
+    if (!this.ariaLabel) return null;
+    return this.selectedCount ? `${this.ariaLabel}: ${this.summaryLabel}` : this.ariaLabel;
+  }
+
   get activeDescendantId(): string | null {
-    if (this.highlightedIndex < 0 || this.highlightedIndex >= this.filteredOptions.length) return null;
+    if (this.highlightedIndex < 0 || this.highlightedIndex >= this.filteredOptions.length)
+      return null;
     const option = this.filteredOptions[this.highlightedIndex];
     return this.optionId(option.value);
   }
@@ -81,6 +113,7 @@ export class ReportsMultiSelectComponent {
   }
 
   toggleOption(value: string, checked: boolean) {
+    if (this.blocked) return;
     if (this.mode === 'single') {
       this.emitSingleSelection(checked ? value : '');
       this.open = false;
@@ -95,7 +128,7 @@ export class ReportsMultiSelectComponent {
   toggleOptionByClick(value: string, event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    if (this.disabled) return;
+    if (this.blocked) return;
     if (this.mode === 'single') {
       const next = this.selectedValue === value ? '' : value;
       this.emitSingleSelection(next);
@@ -119,6 +152,7 @@ export class ReportsMultiSelectComponent {
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      if (this.keyboardSelect && this.open && this.selectHighlighted()) return;
       this.toggleOpen();
       return;
     }
@@ -129,7 +163,25 @@ export class ReportsMultiSelectComponent {
     }
   }
 
+  /** Seleciona a opcao em destaque (single fecha o painel); false se nao ha nenhuma. */
+  private selectHighlighted(): boolean {
+    const option = this.filteredOptions[this.highlightedIndex];
+    if (!option || this.blocked) return false;
+    if (this.mode === 'single') {
+      this.emitSingleSelection(this.selectedValue === option.value ? '' : option.value);
+      this.open = false;
+      this.highlightedIndex = -1;
+    } else {
+      this.toggleOption(option.value, !this.isChecked(option.value));
+    }
+    return true;
+  }
+
   onSearchKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && this.keyboardSelect && this.selectHighlighted()) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       this.moveHighlight(event.key === 'ArrowDown' ? 1 : -1);
@@ -143,6 +195,10 @@ export class ReportsMultiSelectComponent {
   }
 
   onOptionKeydown(event: KeyboardEvent, index: number, value: string) {
+    if (this.blocked && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       this.moveHighlight(event.key === 'ArrowDown' ? 1 : -1);
@@ -169,13 +225,14 @@ export class ReportsMultiSelectComponent {
   }
 
   selectAllFiltered() {
-    if (this.mode === 'single') return;
+    if (this.mode === 'single' || this.blocked) return;
     const current = new Set(this.selectedValues);
     for (const opt of this.filteredOptions) current.add(opt.value);
     this.emitSelection([...current]);
   }
 
   clearSelection() {
+    if (this.blocked) return;
     if (this.mode === 'single') {
       this.emitSingleSelection('');
       return;

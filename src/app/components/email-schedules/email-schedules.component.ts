@@ -3,13 +3,23 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { tap } from 'rxjs/operators';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
-  buildComparisonPayload,
+  apiErrorMessage,
+  buildSchedulePayload,
   EmailScheduleDialogComponent,
   EmailScheduleResult,
 } from './email-schedule-dialog';
-import { DbInspectorService, ApiEmailSchedule } from '../../services/db-inspector.service';
+import {
+  DbInspectorService,
+  ApiEmailSchedule,
+  ReportParamValue,
+  EmailScheduleExecution,
+  ScheduleFrequency,
+  ScheduleSource,
+} from '../../services/db-inspector.service';
+import { AuthService } from '../../services/auth.service';
 import { AppButtonComponent } from '../shared/app-button/app-button.component';
 import {
   MultiSelectOption,
@@ -18,6 +28,13 @@ import {
 
 type EmailSchedule = {
   id: string;
+  source: ScheduleSource;
+  frequency: ScheduleFrequency;
+  monthDay: number | null;
+  reportParams: Record<string, ReportParamValue>;
+  pdfMode?: 'report' | 'scheduled_sql';
+  createdBy: string | null;
+  canReadExecutions: boolean;
   sql: string;
   secondSql?: string;
   compareWithSap?: boolean;
@@ -38,7 +55,6 @@ type EmailSchedule = {
   message?: string;
   reportId?: string;
   attachPdf?: boolean;
-  pdfMode?: 'report' | 'scheduled_sql';
   pdfTitle?: string;
   pdfSubtitle?: string;
   pdfIncludeSummary?: boolean;
@@ -73,6 +89,15 @@ export class EmailSchedulesComponent implements OnInit {
   sortBy: 'nextRun' | 'name' | 'status' = 'nextRun';
   sortDirection: 'asc' | 'desc' = 'asc';
   openMenuId: string | null = null;
+  openExecutionsId: string | null = null;
+  executions: {
+    items: EmailScheduleExecution[];
+    page: number;
+    total: number;
+    loading: boolean;
+    error: string;
+  } = { items: [], page: 0, total: 0, loading: false, error: '' };
+  readonly executionsPageSize = 20;
 
   readonly sortByOptions: MultiSelectOption[] = [
     { value: 'nextRun', label: 'Ordenar: proxima execucao' },
@@ -98,6 +123,7 @@ export class EmailSchedulesComponent implements OnInit {
     private dialog: MatDialog,
     private snackBar: MatSnackBar,
     private api: DbInspectorService,
+    private auth: AuthService,
   ) {}
 
   ngOnInit(): void {
@@ -124,6 +150,7 @@ export class EmailSchedulesComponent implements OnInit {
             s.cc.toLowerCase().includes(q) ||
             (s.subject || '').toLowerCase().includes(q) ||
             s.sql.toLowerCase().includes(q) ||
+            (s.createdBy || '').toLowerCase().includes(q) ||
             s.time.toLowerCase().includes(q) ||
             this.formatDays(s.days).toLowerCase().includes(q)
           );
@@ -154,42 +181,20 @@ export class EmailSchedulesComponent implements OnInit {
   trackId = (_: number, s: EmailSchedule) => s.id;
 
   startNew() {
-    const dialogRef = this.dialog.open(EmailScheduleDialogComponent, {
+    this.dialog.open(EmailScheduleDialogComponent, {
       width: '1024px',
       maxWidth: '98vw',
-      data: { sql: '', forceSchedule: true },
-    });
-
-    dialogRef.afterClosed().subscribe((res?: EmailScheduleResult) => {
-      if (!res) return;
-      this.api
-        .createEmailSchedule({
-          sql: res.sql,
-          ...buildComparisonPayload(res),
-          to: res.to,
-          cc: res.cc,
-          subject: res.subject,
-          message: res.message || undefined,
-          reportId: res.reportId || undefined,
-          attachPdf: res.attachPdf,
-          pdfMode: res.attachPdf ? res.pdfMode : undefined,
-          pdfTitle: res.pdfTitle || undefined,
-          pdfSubtitle: res.pdfSubtitle || undefined,
-          pdfIncludeSummary: res.attachPdf ? res.pdfIncludeSummary : undefined,
-          pdfMaxRows: res.attachPdf ? res.pdfMaxRows : undefined,
-          attachXlsx: res.attachXlsx,
-          time: res.time || '',
-          days: this.toApiDays(res.days || []),
-          asDict: true,
-          withDescription: true,
-        })
-        .subscribe({
-          next: (schedule) => {
-            this.schedules = [this.toUiSchedule(schedule), ...this.schedules];
-            this.snack('Agendado com sucesso.');
-          },
-          error: () => this.snack('Falha ao agendar.'),
-        });
+      data: {
+        sql: '',
+        forceSchedule: true,
+        save: (res: EmailScheduleResult) =>
+          this.api.createEmailSchedule(buildSchedulePayload(res)).pipe(
+            tap((schedule) => {
+              this.schedules = [this.toUiSchedule(schedule), ...this.schedules];
+              this.snack('Agendado com sucesso.');
+            }),
+          ),
+      },
     });
   }
 
@@ -216,41 +221,21 @@ export class EmailSchedulesComponent implements OnInit {
 
   edit(schedule: EmailSchedule) {
     this.closeMenu();
-    const dialogRef = this.dialog.open(EmailScheduleDialogComponent, {
+    this.dialog.open(EmailScheduleDialogComponent, {
       width: '1024px',
       maxWidth: '98vw',
-      data: { ...schedule, forceSchedule: true },
-    });
-
-    dialogRef.afterClosed().subscribe((res?: EmailScheduleResult) => {
-      if (!res) return;
-      this.api
-        .updateEmailSchedule(schedule.id, {
-          sql: res.sql,
-          ...buildComparisonPayload(res),
-          to: res.to,
-          cc: res.cc,
-          subject: res.subject,
-          message: res.message || undefined,
-          reportId: res.reportId || undefined,
-          attachPdf: res.attachPdf,
-          pdfMode: res.attachPdf ? res.pdfMode : undefined,
-          pdfTitle: res.pdfTitle || undefined,
-          pdfSubtitle: res.pdfSubtitle || undefined,
-          pdfIncludeSummary: res.attachPdf ? res.pdfIncludeSummary : undefined,
-          pdfMaxRows: res.attachPdf ? res.pdfMaxRows : undefined,
-          attachXlsx: res.attachXlsx,
-          time: res.time || '',
-          days: this.toApiDays(res.days || []),
-        })
-        .subscribe({
-          next: (updated) => {
-            const mapped = this.toUiSchedule(updated);
-            this.schedules = this.schedules.map((s) => (s.id === updated.id ? mapped : s));
-            this.snack('Agendamento atualizado.');
-          },
-          error: () => this.snack('Falha ao atualizar agendamento.'),
-        });
+      data: {
+        ...schedule,
+        forceSchedule: true,
+        save: (res: EmailScheduleResult) =>
+          this.api.updateEmailSchedule(schedule.id, buildSchedulePayload(res)).pipe(
+            tap((updated) => {
+              const mapped = this.toUiSchedule(updated);
+              this.schedules = this.schedules.map((s) => (s.id === updated.id ? mapped : s));
+              this.snack('Agendamento atualizado.');
+            }),
+          ),
+      },
     });
   }
 
@@ -334,6 +319,79 @@ export class EmailSchedulesComponent implements OnInit {
     return this.formatDays(normalized);
   }
 
+  scheduleWhen(s: EmailSchedule): string {
+    if (s.frequency === 'DAILY') return `${s.time} • Diária`;
+    if (s.frequency === 'MONTHLY') return `${s.time} • Todo dia ${s.monthDay ?? '-'}`;
+    return `${s.time} • ${this.formatDaysCompact(s.days)}`;
+  }
+
+  /** O backend informa se o usuario pode ler o historico (dono ou admin). */
+  canSeeHistory(s: EmailSchedule): boolean {
+    return s.canReadExecutions === true;
+  }
+
+  get canWrite(): boolean {
+    return this.auth.hasPermission('EMAIL_SCHEDULE_WRITE') || this.auth.isAdmin();
+  }
+
+  get canTest(): boolean {
+    return this.auth.hasPermission('EMAIL_TEST') || this.auth.isAdmin();
+  }
+
+  toggleExecutions(s: EmailSchedule) {
+    if (this.openExecutionsId === s.id) {
+      this.openExecutionsId = null;
+      return;
+    }
+    this.openExecutionsId = s.id;
+    this.loadExecutions(s.id, 0);
+  }
+
+  loadExecutions(id: string, page: number) {
+    this.executions = { ...this.executions, items: [], page, loading: true, error: '' };
+    this.api.listEmailScheduleExecutions(id, page, this.executionsPageSize).subscribe({
+      next: (res) => {
+        if (this.openExecutionsId !== id) return;
+        this.executions = {
+          items: res.items || [],
+          page: res.page ?? page,
+          total: res.total ?? 0,
+          loading: false,
+          error: '',
+        };
+      },
+      error: (err) => {
+        if (this.openExecutionsId !== id) return;
+        this.executions = {
+          ...this.executions,
+          loading: false,
+          error: apiErrorMessage(err, 'Falha ao carregar o histórico.'),
+        };
+      },
+    });
+  }
+
+  get executionsLastPage(): number {
+    return Math.max(0, Math.ceil(this.executions.total / this.executionsPageSize) - 1);
+  }
+
+  executionStatusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      SENT: 'Enviado',
+      SKIPPED: 'Pulado',
+      FAILED: 'Falhou',
+      STARTED: 'Em andamento',
+    };
+    return labels[status] || status;
+  }
+
+  formatBytes(bytes: number | null): string {
+    if (bytes == null) return '-';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   toggleMenu(id: string) {
     this.openMenuId = this.openMenuId === id ? null : id;
   }
@@ -349,6 +407,7 @@ export class EmailSchedulesComponent implements OnInit {
   statusLabel(s: EmailSchedule): string {
     const raw = String(s.status || '').toUpperCase();
     if (raw.includes('RUNNING')) return 'Executando';
+    if (raw === 'NONE') return 'Sem gatilho';
     if (!s.active) return 'Pausado';
     if (raw.includes('ERROR') || raw.includes('FAILED')) return 'Falhou';
     const nextRun = this.nextRunTimestamp(s);
@@ -402,7 +461,13 @@ export class EmailSchedulesComponent implements OnInit {
     }
     return {
       id: api.id,
-      sql: api.sql,
+      source: api.source === 'REPORT' ? 'REPORT' : 'SQL',
+      frequency: api.frequency || 'WEEKLY',
+      monthDay: api.monthDay ?? null,
+      reportParams: api.reportParams || {},
+      createdBy: api.createdBy || null,
+      canReadExecutions: api.canReadExecutions === true,
+      sql: api.sql || '',
       secondSql: api.secondSql || '',
       compareWithSap: api.compareWithSap || false,
       comparisonKey: api.comparisonKey || '',
@@ -421,8 +486,8 @@ export class EmailSchedulesComponent implements OnInit {
       subject: api.subject || '',
       message: api.message || '',
       reportId: api.reportId || '',
+      pdfMode: api.pdfMode,
       attachPdf: api.attachPdf || false,
-      pdfMode: api.pdfMode === 'scheduled_sql' ? 'scheduled_sql' : 'report',
       pdfTitle: api.pdfTitle || '',
       pdfSubtitle: api.pdfSubtitle || '',
       pdfIncludeSummary: api.pdfIncludeSummary !== false,
@@ -439,7 +504,7 @@ export class EmailSchedulesComponent implements OnInit {
   private isActive(status?: string): boolean {
     const value = (status || '').toUpperCase();
     if (!value) return true;
-    return value !== 'PAUSED' && value !== 'DISABLED';
+    return value !== 'PAUSED' && value !== 'DISABLED' && value !== 'NONE';
   }
 
   private toApiDays(days: string[]): string[] {
@@ -479,7 +544,7 @@ export class EmailSchedulesComponent implements OnInit {
   }
 
   private snack(msg: string) {
-    this.snackBar.open(msg, 'OK', { duration: 1800 });
+    this.snackBar.open(msg, 'OK', { duration: Math.max(1800, msg.length * 60) });
   }
 
   private parseScheduleDate(value?: string): Date | null {
