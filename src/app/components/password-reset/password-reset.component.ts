@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,7 +15,6 @@ import { AppButtonComponent } from '../shared/app-button/app-button.component';
   selector: 'app-password-reset',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     RouterModule,
     MatCardModule,
@@ -23,9 +22,10 @@ import { AppButtonComponent } from '../shared/app-button/app-button.component';
     MatFormFieldModule,
     MatIconModule,
     MatIconButton,
-    AppButtonComponent,
-  ],
+    AppButtonComponent
+],
   templateUrl: './password-reset.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./password-reset.component.css'],
 })
 export class PasswordResetComponent implements OnInit {

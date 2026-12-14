@@ -1,12 +1,16 @@
 <div class="login-page">
   <mat-card class="login-card">
     <h2>Entrar</h2>
-    <p class="muted" *ngIf="ssoEnabled()">
-      Use sua conta corporativa (SSO) para acessar o AgroReport.
-    </p>
-    <p class="muted" *ngIf="!ssoEnabled()">Use seu e-mail e senha para acessar o AgroReport.</p>
+    @if (ssoEnabled()) {
+      <p class="muted">
+        Use sua conta corporativa (SSO) para acessar o AgroReport.
+      </p>
+    }
+    @if (!ssoEnabled()) {
+      <p class="muted">Use seu e-mail e senha para acessar o AgroReport.</p>
+    }
 
-    <ng-container *ngIf="configError()">
+    @if (configError()) {
       <p class="error">
         Nao foi possivel falar com o servidor para saber como entrar. Se o login abaixo for
         recusado, tente de novo.
@@ -18,14 +22,15 @@
         variant="outline"
         [fullWidth]="true"
         (pressed)="reload()"
-      >
+        >
         Tentar de novo
       </app-button>
-    </ng-container>
+    }
 
-    <ng-container *ngIf="ssoEnabled()">
-      <p class="error" *ngIf="ssoError()">{{ ssoError() }}</p>
-
+    @if (ssoEnabled()) {
+      @if (ssoError()) {
+        <p class="error">{{ ssoError() }}</p>
+      }
       <app-button
         class="full login-submit"
         type="button"
@@ -34,65 +39,69 @@
         [fullWidth]="true"
         [disabled]="ssoLoading"
         (pressed)="loginWithSso()"
-      >
+        >
         {{ ssoLoading ? 'Abrindo login...' : 'Entrar com SSO' }}
       </app-button>
-
-      <app-button
-        *ngIf="ssoError()"
-        class="full"
-        type="button"
-        tone="neutral"
-        variant="outline"
-        [fullWidth]="true"
-        (pressed)="switchSsoAccount()"
-      >
-        Entrar com outra conta
-      </app-button>
-
-      <p class="muted login-divider" *ngIf="localLoginEnabled()">ou com e-mail e senha</p>
-    </ng-container>
-
-    <form *ngIf="localLoginEnabled()" (ngSubmit)="submit()">
-      <mat-form-field appearance="outline" class="full">
-        <mat-label>E-mail</mat-label>
-        <input matInput type="email" [(ngModel)]="email" name="email" autocomplete="username" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full">
-        <mat-label>Senha</mat-label>
-        <input
-          matInput
-          [type]="passwordVisible ? 'text' : 'password'"
-          [(ngModel)]="password"
-          name="password"
-          autocomplete="current-password"
-        />
-        <button
-          mat-icon-button
-          matSuffix
+      @if (ssoError()) {
+        <app-button
+          class="full"
           type="button"
-          (click)="passwordVisible = !passwordVisible"
-          [attr.aria-label]="passwordVisible ? 'Ocultar senha' : 'Mostrar senha'"
-        >
-          <mat-icon>{{ passwordVisible ? 'visibility_off' : 'visibility' }}</mat-icon>
-        </button>
-      </mat-form-field>
+          tone="neutral"
+          variant="outline"
+          [fullWidth]="true"
+          (pressed)="switchSsoAccount()"
+          >
+          Entrar com outra conta
+        </app-button>
+      }
+      @if (localLoginEnabled()) {
+        <p class="muted login-divider">ou com e-mail e senha</p>
+      }
+    }
 
-      <p class="error" *ngIf="error">{{ error }}</p>
+    @if (localLoginEnabled()) {
+      <form (ngSubmit)="submit()">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>E-mail</mat-label>
+          <input matInput type="email" [(ngModel)]="email" name="email" autocomplete="username" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Senha</mat-label>
+          <input
+            matInput
+            [type]="passwordVisible ? 'text' : 'password'"
+            [(ngModel)]="password"
+            name="password"
+            autocomplete="current-password"
+            />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="passwordVisible = !passwordVisible"
+            [attr.aria-label]="passwordVisible ? 'Ocultar senha' : 'Mostrar senha'"
+            >
+            <mat-icon>{{ passwordVisible ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+        </mat-form-field>
+        @if (error) {
+          <p class="error">{{ error }}</p>
+        }
+        <app-button
+          class="full login-submit"
+          type="submit"
+          [tone]="ssoEnabled() ? 'neutral' : 'primary'"
+          [variant]="ssoEnabled() ? 'outline' : 'solid'"
+          [fullWidth]="true"
+          [disabled]="loading"
+          >
+          {{ loading ? 'Entrando...' : 'Entrar' }}
+        </app-button>
+      </form>
+    }
 
-      <app-button
-        class="full login-submit"
-        type="submit"
-        [tone]="ssoEnabled() ? 'neutral' : 'primary'"
-        [variant]="ssoEnabled() ? 'outline' : 'solid'"
-        [fullWidth]="true"
-        [disabled]="loading"
-      >
-        {{ loading ? 'Entrando...' : 'Entrar' }}
-      </app-button>
-    </form>
-
-    <p class="error" *ngIf="error && !localLoginEnabled()">{{ error }}</p>
+    @if (error && !localLoginEnabled()) {
+      <p class="error">{{ error }}</p>
+    }
   </mat-card>
 </div>

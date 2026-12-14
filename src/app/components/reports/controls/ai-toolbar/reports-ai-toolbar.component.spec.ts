@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import type { MockedObject } from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -12,9 +13,15 @@ import {
 } from './reports-ai-toolbar.component';
 
 describe('ReportsAiToolbarComponent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ advanceTimeDelta: 1, shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ReportsAiToolbarComponent>;
   let component: ReportsAiToolbarComponent;
-  let service: jasmine.SpyObj<ReportService>;
+  let service: MockedObject<ReportService>;
   let admin: boolean;
 
   function text(): string {
@@ -31,11 +38,11 @@ describe('ReportsAiToolbarComponent', () => {
 
   beforeEach(async () => {
     admin = true;
-    service = jasmine.createSpyObj<ReportService>('ReportService', [
-      'getAiApprovalsPendingCount',
-      'downloadAiPackage',
-    ]);
-    service.getAiApprovalsPendingCount.and.returnValue(of(0));
+    service = {
+      getAiApprovalsPendingCount: vi.fn().mockName('ReportService.getAiApprovalsPendingCount'),
+      downloadAiPackage: vi.fn().mockName('ReportService.downloadAiPackage'),
+    } as unknown as MockedObject<ReportService>;
+    service.getAiApprovalsPendingCount.mockReturnValue(of(0));
 
     await TestBed.configureTestingModule({
       imports: [ReportsAiToolbarComponent],
@@ -52,114 +59,113 @@ describe('ReportsAiToolbarComponent', () => {
     component = fixture.componentInstance;
   }
 
-  it('nao mostra nada nem consulta pedidos para quem nao e admin', fakeAsync(() => {
+  it('nao mostra nada nem consulta pedidos para quem nao e admin', async () => {
     admin = false;
     create();
     fixture.detectChanges();
-    tick(AI_PENDING_POLL_MS * 2);
+    await vi.advanceTimersByTimeAsync(AI_PENDING_POLL_MS * 2);
 
     expect(text().trim()).toBe('');
     expect(service.getAiApprovalsPendingCount).not.toHaveBeenCalled();
     fixture.destroy();
-  }));
+  });
 
-  it('mostra o botao IA para admin com o contador so quando ha pendentes', fakeAsync(() => {
+  it('mostra o botao IA para admin com o contador so quando ha pendentes', async () => {
     create();
-    spyOn(component, 'isPageVisible').and.returnValue(true);
+    vi.spyOn(component, 'isPageVisible').mockReturnValue(true);
     fixture.detectChanges();
-    tick(0);
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
 
     expect(trigger().textContent).toContain('IA');
     expect(trigger().textContent).not.toMatch(/\d/);
     expect(trigger().getAttribute('aria-label')).toBe('Recursos de IA');
 
-    service.getAiApprovalsPendingCount.and.returnValue(of(3));
-    tick(AI_PENDING_POLL_MS);
+    service.getAiApprovalsPendingCount.mockReturnValue(of(3));
+    await vi.advanceTimersByTimeAsync(AI_PENDING_POLL_MS);
     fixture.detectChanges();
 
     expect(trigger().textContent).toContain('3');
     expect(trigger().getAttribute('aria-label')).toContain('3 pedidos aguardando decisão');
     fixture.destroy();
-  }));
+  });
 
-  it('lista os quatro recursos de IA no menu', fakeAsync(() => {
+  it('lista os quatro recursos de IA no menu', async () => {
     create();
-    spyOn(component, 'isPageVisible').and.returnValue(false);
+    vi.spyOn(component, 'isPageVisible').mockReturnValue(false);
     fixture.detectChanges();
 
     trigger().click();
     fixture.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(overlayText()).toContain('Pedidos da IA');
     expect(overlayText()).toContain('Manual');
     expect(overlayText()).toContain('Tokens para IA');
     expect(overlayText()).toContain('Instruções para IA');
     fixture.destroy();
-  }));
+  });
 
-  it('faz polling a cada 60 s so com a aba visivel e para no destroy', fakeAsync(() => {
+  it('faz polling a cada 60 s so com a aba visivel e para no destroy', async () => {
     create();
-    const visible = spyOn(component, 'isPageVisible').and.returnValue(true);
+    const visible = vi.spyOn(component, 'isPageVisible').mockReturnValue(true);
     fixture.detectChanges();
-    tick(0);
+    await vi.advanceTimersByTimeAsync(0);
     expect(service.getAiApprovalsPendingCount).toHaveBeenCalledTimes(1);
 
-    tick(AI_PENDING_POLL_MS);
+    await vi.advanceTimersByTimeAsync(AI_PENDING_POLL_MS);
     expect(service.getAiApprovalsPendingCount).toHaveBeenCalledTimes(2);
 
-    visible.and.returnValue(false);
-    tick(AI_PENDING_POLL_MS * 3);
+    visible.mockReturnValue(false);
+    await vi.advanceTimersByTimeAsync(AI_PENDING_POLL_MS * 3);
     expect(service.getAiApprovalsPendingCount).toHaveBeenCalledTimes(2);
 
-    visible.and.returnValue(true);
+    visible.mockReturnValue(true);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(service.getAiApprovalsPendingCount).toHaveBeenCalledTimes(3);
 
     fixture.destroy();
-    tick(AI_PENDING_POLL_MS * 3);
+    await vi.advanceTimersByTimeAsync(AI_PENDING_POLL_MS * 3);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(service.getAiApprovalsPendingCount).toHaveBeenCalledTimes(3);
-  }));
+  });
 
-  it('mantem o ultimo contador quando a consulta falha', fakeAsync(() => {
+  it('mantem o ultimo contador quando a consulta falha', async () => {
     create();
-    spyOn(component, 'isPageVisible').and.returnValue(true);
-    service.getAiApprovalsPendingCount.and.returnValues(
-      of(2),
-      throwError(() => new HttpErrorResponse({ status: 500 })),
-    );
+    vi.spyOn(component, 'isPageVisible').mockReturnValue(true);
+    service.getAiApprovalsPendingCount
+      .mockReturnValueOnce(of(2))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     fixture.detectChanges();
-    tick(AI_PENDING_POLL_MS);
+    await vi.advanceTimersByTimeAsync(AI_PENDING_POLL_MS);
 
     expect(component.pendingCount()).toBe(2);
     fixture.destroy();
-  }));
+  });
 
-  it('baixa o pacote de instrucoes e informa a pagina', fakeAsync(() => {
+  it('baixa o pacote de instrucoes e informa a pagina', async () => {
     create();
-    spyOn(component, 'isPageVisible').and.returnValue(false);
-    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    vi.spyOn(component, 'isPageVisible').mockReturnValue(false);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
     const messages: AiToolbarStatus[] = [];
     component.statusMessage.subscribe((status) => messages.push(status));
-    service.downloadAiPackage.and.returnValue(of(new Blob(['PK'])));
+    service.downloadAiPackage.mockReturnValue(of(new Blob(['PK'])));
     fixture.detectChanges();
 
     component.downloadPackage();
 
     expect(click).toHaveBeenCalledTimes(1);
     expect(messages[0].message).toContain('dbinspector-ia.zip');
-    expect(component.downloadingPackage()).toBeFalse();
+    expect(component.downloadingPackage()).toBe(false);
     fixture.destroy();
-  }));
+  });
 
-  it('informa falha ao baixar o pacote', fakeAsync(() => {
+  it('informa falha ao baixar o pacote', async () => {
     create();
-    spyOn(component, 'isPageVisible').and.returnValue(false);
+    vi.spyOn(component, 'isPageVisible').mockReturnValue(false);
     const messages: AiToolbarStatus[] = [];
     component.statusMessage.subscribe((status) => messages.push(status));
-    service.downloadAiPackage.and.returnValue(
+    service.downloadAiPackage.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 500, error: new Blob(['x']) })),
     );
     fixture.detectChanges();
@@ -168,19 +174,19 @@ describe('ReportsAiToolbarComponent', () => {
 
     expect(messages[0].message).toBe('Falha ao baixar as instruções para IA.');
     fixture.destroy();
-  }));
+  });
 
-  it('atualiza o contador ao fechar os pedidos', fakeAsync(() => {
+  it('atualiza o contador ao fechar os pedidos', async () => {
     create();
-    spyOn(component, 'isPageVisible').and.returnValue(false);
+    vi.spyOn(component, 'isPageVisible').mockReturnValue(false);
     fixture.detectChanges();
-    service.getAiApprovalsPendingCount.and.returnValue(of(1));
+    service.getAiApprovalsPendingCount.mockReturnValue(of(1));
 
     component.openApprovals();
     component.closeApprovals();
 
-    expect(component.approvalsOpen()).toBeFalse();
+    expect(component.approvalsOpen()).toBe(false);
     expect(component.pendingCount()).toBe(1);
     fixture.destroy();
-  }));
+  });
 });

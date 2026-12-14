@@ -49,16 +49,16 @@ describe('reports.component.ai-utils', () => {
   });
 
   it('copia pela Clipboard API quando disponivel', async () => {
-    const writeText = jasmine.createSpy('writeText').and.resolveTo(undefined);
+    const writeText = vi.fn().mockName('writeText').mockResolvedValue(undefined);
     const fakeDoc = { defaultView: { navigator: { clipboard: { writeText } } } };
     const ok = await copyTextToClipboard('rpt_abc', fakeDoc as unknown as Document);
-    expect(ok).toBeTrue();
+    expect(ok).toBe(true);
     expect(writeText).toHaveBeenCalledWith('rpt_abc');
   });
 
   it('cai no execCommand quando a Clipboard API falha', async () => {
-    const writeText = jasmine.createSpy('writeText').and.rejectWith(new Error('negado'));
-    const execCommand = jasmine.createSpy('execCommand').and.returnValue(true);
+    const writeText = vi.fn().mockName('writeText').mockRejectedValue(new Error('negado'));
+    const execCommand = vi.fn().mockName('execCommand').mockReturnValue(true);
     const fakeDoc = {
       defaultView: { navigator: { clipboard: { writeText } } },
       createElement: (tag: string) => document.createElement(tag),
@@ -66,7 +66,7 @@ describe('reports.component.ai-utils', () => {
       execCommand,
     };
     const ok = await copyTextToClipboard('rpt_abc', fakeDoc as unknown as Document);
-    expect(ok).toBeTrue();
+    expect(ok).toBe(true);
     expect(execCommand).toHaveBeenCalledWith('copy');
   });
 });

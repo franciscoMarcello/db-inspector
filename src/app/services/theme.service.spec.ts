@@ -24,7 +24,7 @@ describe('ThemeService', () => {
   it('comeca no tema claro quando nada foi salvo', () => {
     const service = create(null);
     expect(service.theme()).toBe('light');
-    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBeFalse();
+    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBe(false);
   });
 
   it('ignora um valor salvo invalido', () => {
@@ -34,8 +34,8 @@ describe('ThemeService', () => {
   it('restaura o tema escuro salvo no body e no overlay', () => {
     const service = create('dark');
     expect(service.theme()).toBe('dark');
-    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBeTrue();
-    expect(overlayElement.classList.contains(DARK_THEME_CLASS)).toBeTrue();
+    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBe(true);
+    expect(overlayElement.classList.contains(DARK_THEME_CLASS)).toBe(true);
   });
 
   it('alternar salva a escolha e atualiza body e overlay', () => {
@@ -44,14 +44,14 @@ describe('ThemeService', () => {
     service.toggle();
     expect(service.theme()).toBe('dark');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
-    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBeTrue();
-    expect(overlayElement.classList.contains(DARK_THEME_CLASS)).toBeTrue();
+    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBe(true);
+    expect(overlayElement.classList.contains(DARK_THEME_CLASS)).toBe(true);
 
     service.toggle();
     expect(service.theme()).toBe('light');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
-    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBeFalse();
-    expect(overlayElement.classList.contains(DARK_THEME_CLASS)).toBeFalse();
+    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBe(false);
+    expect(overlayElement.classList.contains(DARK_THEME_CLASS)).toBe(false);
   });
 
   it('tema escuro liga o color-scheme dark que o Material usa', () => {

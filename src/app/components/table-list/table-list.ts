@@ -1,5 +1,5 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { DbInspectorService } from '../../services/db-inspector.service';
 import { TableDetailsComponent } from '../table-details/table-details';
@@ -9,8 +9,9 @@ const TABLE_STATE_KEY = 'dbi.table.state.v1';
 @Component({
   selector: 'app-table-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TableDetailsComponent],
+  imports: [FormsModule, TableDetailsComponent],
   templateUrl: './table-list.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./table-list.css'],
 })
 export class TableListComponent implements OnChanges {

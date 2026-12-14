@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -98,6 +99,7 @@ export function sortApprovals(items: AiApproval[]): AiApproval[] {
   standalone: true,
   imports: [NgClass, FormsModule, AppButtonComponent],
   templateUrl: './reports-ai-approvals-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../../reports-page/reports.component.modals.css'],
 })
 export class ReportsAiApprovalsModalComponent {

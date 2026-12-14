@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvStorageService } from './env-storage.service';
 import {
@@ -55,7 +55,7 @@ describe('ReportService - versoes de relatorio', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: BASE }) } },
       ],
@@ -109,7 +109,7 @@ describe('ReportService - versoes de relatorio', () => {
     });
     expect(result[1].status).toBe('DISCARDED');
     expect(result[1].authorType).toBe('USER');
-    expect(result[1].hasJrxml).toBeFalse();
+    expect(result[1].hasJrxml).toBe(false);
     expect(result[1].baseVersionNumber).toBeNull();
   });
 
@@ -134,7 +134,7 @@ describe('ReportService - versoes de relatorio', () => {
     expect(version?.baseVersionNumber).toBe(2);
     expect(version?.jrxml).toBe('<jasperReport/>');
     expect(version?.variables).toEqual([
-      jasmine.objectContaining({
+      expect.objectContaining({
         key: 'safra',
         type: 'number',
         multiple: true,
@@ -173,7 +173,7 @@ describe('ReportService - versoes de relatorio', () => {
     expect(req.request.responseType).toBe('blob');
     expect(req.request.body).toEqual({ params: { safra: 2025 } });
     req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
-    expect(result).toEqual(jasmine.any(Blob));
+    expect(result).toEqual(expect.any(Blob));
   });
 
   it('publica a versao enviando a nota sem espacos extras', () => {
@@ -280,7 +280,7 @@ describe('ReportService - todas as linhas de uma versao', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: BASE }) } },
       ],
@@ -324,7 +324,7 @@ describe('ReportService - todas as linhas de uma versao', () => {
     second.flush(page(500, false));
 
     expect(result!.rows.length).toBe(1500);
-    expect(result!.meta.truncated).toBeFalse();
+    expect(result!.meta.truncated).toBe(false);
     expect(result!.meta.rowCount).toBe(1500);
   });
 });
@@ -336,7 +336,7 @@ describe('ReportService - comparar versao com o SAP', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: BASE }) } },
       ],
@@ -348,7 +348,10 @@ describe('ReportService - comparar versao com o SAP', () => {
   afterEach(() => http.verify());
 
   it('envia parametros e tolerancias para a versao e normaliza a resposta', () => {
-    let result: { name: string; comparisonKey: string | null } | null = null;
+    let result: {
+      name: string;
+      comparisonKey: string | null;
+    } | null = null;
     service
       .compareReportVersion('r1', 8, {
         params: { data: '2026-10-01' },

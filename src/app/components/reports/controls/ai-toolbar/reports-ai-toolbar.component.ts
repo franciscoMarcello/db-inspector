@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -27,6 +27,7 @@ export type AiToolbarStatus = { message: string; autoClearMs?: number };
     ReportsAiApprovalsModalComponent,
   ],
   templateUrl: './reports-ai-toolbar.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'min-w-0' },
 })
 export class ReportsAiToolbarComponent implements OnInit {

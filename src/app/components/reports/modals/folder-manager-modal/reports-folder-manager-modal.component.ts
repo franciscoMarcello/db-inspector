@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FolderNode } from '../../core/reports.component.models';
 import { AppButtonComponent } from '../../../shared/app-button/app-button.component';
@@ -8,8 +8,9 @@ import { MultiSelectOption, ReportsMultiSelectComponent } from '../../controls/m
 @Component({
   selector: 'app-reports-folder-manager-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppButtonComponent, ReportsMultiSelectComponent],
+  imports: [FormsModule, AppButtonComponent, ReportsMultiSelectComponent],
   templateUrl: './reports-folder-manager-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: [
     './reports-folder-manager-modal.component.css',
     '../../reports-page/reports.component.css',

@@ -2,1072 +2,1176 @@
   class="reports-shell"
   [class.sidebar-collapsed]="sidebarCollapsed"
   [class.analysis-mode]="analysisMode"
->
-  <aside class="tree-panel" *ngIf="!sidebarCollapsed">
-    <div class="tree-head">
-      <div class="tree-search">
-        <mat-icon class="tree-search__icon" aria-hidden="true">search</mat-icon>
-        <input
-          class="ui-input tree-search__input"
-          type="text"
-          [(ngModel)]="treeFilter"
-          [ngModelOptions]="{ standalone: true }"
-          (keydown.escape)="clearTreeFilter()"
-          placeholder="Buscar relatório"
-          aria-label="Buscar relatório ou pasta"
-        />
-        <button
-          *ngIf="treeFilter"
-          type="button"
-          class="tree-search__clear"
-          aria-label="Limpar busca"
-          (click)="clearTreeFilter()"
-        >
-          <mat-icon aria-hidden="true">close</mat-icon>
-        </button>
-      </div>
-      <app-button
-        type="button"
-        class="icon-btn"
-        tone="neutral"
-        variant="ghost"
-        size="sm"
-        [icon]="allFilteredFoldersExpanded ? 'unfold_less' : 'unfold_more'"
-        [ariaLabel]="allFilteredFoldersExpanded ? 'Recolher tudo' : 'Expandir tudo'"
-        (pressed)="toggleAllFoldersExpanded()"
-      ></app-button>
-      <button
-        *ngIf="manageMode"
-        type="button"
-        class="tree-icon-btn"
-        [matMenuTriggerFor]="treeAdminMenu"
-        aria-label="Opções de gestão"
-        title="Gerenciar pastas e templates"
-      >
-        <mat-icon aria-hidden="true">settings</mat-icon>
-      </button>
-      <app-button
-        type="button"
-        class="icon-btn"
-        tone="neutral"
-        variant="ghost"
-        size="sm"
-        icon="chevron_left"
-        ariaLabel="Ocultar pastas"
-        (pressed)="toggleSidebar()"
-      ></app-button>
-      <mat-menu #treeAdminMenu="matMenu" class="reports-actions-menu">
-        <button mat-menu-item type="button" (click)="openFolderManager()">
-          <mat-icon aria-hidden="true">folder</mat-icon>
-          <span>Gerenciar pastas</span>
-        </button>
-        <button mat-menu-item type="button" (click)="openTemplateManager()">
-          <mat-icon class="icon-pdf" aria-hidden="true">picture_as_pdf</mat-icon>
-          <span>Templates PDF</span>
-        </button>
-      </mat-menu>
-    </div>
-
-    <div class="tree-list">
-      <div class="tree-folder" *ngFor="let folder of filteredFolders">
-        <div class="folder-row">
-          <button
-            type="button"
-            class="folder-toggle"
-            [attr.aria-expanded]="folder.expanded || hasTreeFilter"
-            [attr.aria-controls]="'tree-folder-' + folder.id"
-            [attr.aria-label]="(folder.expanded ? 'Recolher ' : 'Expandir ') + folder.name"
-            (click)="toggleFolder(folder.id)"
-          >
-            <mat-icon
-              class="folder-chevron"
-              [class.expanded]="folder.expanded || hasTreeFilter"
-              aria-hidden="true"
-              >chevron_right</mat-icon
-            >
-          </button>
-          <button
-            type="button"
-            class="folder-btn"
-            [class.archived]="folder.archived"
-            [class.active]="selectedFolderId === folder.id"
-            (click)="selectFolder(folder)"
-          >
-            <mat-icon class="folder-icon" aria-hidden="true">{{
-              folder.expanded || hasTreeFilter ? 'folder_open' : 'folder'
-            }}</mat-icon>
-            <span class="folder-name" [title]="folder.name">{{ folder.name }}</span>
-            <span class="archived-badge" *ngIf="folder.archived">Arquivado</span>
-            <span class="folder-count">{{ reportCountByFolder(folder) }}</span>
-          </button>
-          <button
-            *ngIf="manageMode"
-            type="button"
-            class="folder-plus"
-            (click)="openCreateReportForFolder(folder, $event)"
-            title="Novo relatório nesta pasta"
-            [attr.aria-label]="'Novo relatório em ' + folder.name"
-          >
-            <mat-icon aria-hidden="true">add</mat-icon>
-          </button>
+  >
+  @if (!sidebarCollapsed) {
+    <aside class="tree-panel">
+      <div class="tree-head">
+        <div class="tree-search">
+          <mat-icon class="tree-search__icon" aria-hidden="true">search</mat-icon>
+          <input
+            class="ui-input tree-search__input"
+            type="text"
+            [(ngModel)]="treeFilter"
+            [ngModelOptions]="{ standalone: true }"
+            (keydown.escape)="clearTreeFilter()"
+            placeholder="Buscar relatório"
+            aria-label="Buscar relatório ou pasta"
+            />
+          @if (treeFilter) {
+            <button
+              type="button"
+              class="tree-search__clear"
+              aria-label="Limpar busca"
+              (click)="clearTreeFilter()"
+              >
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          }
         </div>
-
-        <div
-          class="tree-reports"
-          [id]="'tree-folder-' + folder.id"
-          *ngIf="folder.expanded || hasTreeFilter"
-        >
+        <app-button
+          type="button"
+          class="icon-btn"
+          tone="neutral"
+          variant="ghost"
+          size="sm"
+          [icon]="allFilteredFoldersExpanded ? 'unfold_less' : 'unfold_more'"
+          [ariaLabel]="allFilteredFoldersExpanded ? 'Recolher tudo' : 'Expandir tudo'"
+          (pressed)="toggleAllFoldersExpanded()"
+        ></app-button>
+        @if (manageMode) {
           <button
             type="button"
-            class="report-leaf"
-            *ngFor="let report of filteredReportsByFolder(folder)"
-            [class.archived]="report.archived"
-            [class.active]="selectedReportId === report.id"
-            [attr.aria-current]="selectedReportId === report.id ? 'true' : null"
-            (click)="selectReport(report.id)"
-          >
-            <span class="min-w-0 flex-1 truncate" [title]="report.name">{{ report.name }}</span>
-            <span
-              *ngIf="report.draft || (manageMode && report.openDraftVersion != null)"
-              class="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 py-px text-xs font-semibold text-warning-soft-text"
+            class="tree-icon-btn"
+            [matMenuTriggerFor]="treeAdminMenu"
+            aria-label="Opções de gestão"
+            title="Gerenciar pastas e templates"
+            >
+            <mat-icon aria-hidden="true">settings</mat-icon>
+          </button>
+        }
+        <app-button
+          type="button"
+          class="icon-btn"
+          tone="neutral"
+          variant="ghost"
+          size="sm"
+          icon="chevron_left"
+          ariaLabel="Ocultar pastas"
+          (pressed)="toggleSidebar()"
+        ></app-button>
+        <mat-menu #treeAdminMenu="matMenu" class="reports-actions-menu">
+          <button mat-menu-item type="button" (click)="openFolderManager()">
+            <mat-icon aria-hidden="true">folder</mat-icon>
+            <span>Gerenciar pastas</span>
+          </button>
+          <button mat-menu-item type="button" (click)="openTemplateManager()">
+            <mat-icon class="icon-pdf" aria-hidden="true">picture_as_pdf</mat-icon>
+            <span>Templates PDF</span>
+          </button>
+        </mat-menu>
+      </div>
+      <div class="tree-list">
+        @for (folder of filteredFolders; track folder) {
+          <div class="tree-folder">
+            <div class="folder-row">
+              <button
+                type="button"
+                class="folder-toggle"
+                [attr.aria-expanded]="folder.expanded || hasTreeFilter"
+                [attr.aria-controls]="'tree-folder-' + folder.id"
+                [attr.aria-label]="(folder.expanded ? 'Recolher ' : 'Expandir ') + folder.name"
+                (click)="toggleFolder(folder.id)"
+                >
+                <mat-icon
+                  class="folder-chevron"
+                  [class.expanded]="folder.expanded || hasTreeFilter"
+                  aria-hidden="true"
+                  >chevron_right</mat-icon
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="folder-btn"
+                  [class.archived]="folder.archived"
+                  [class.active]="selectedFolderId === folder.id"
+                  (click)="selectFolder(folder)"
+                  >
+                  <mat-icon class="folder-icon" aria-hidden="true">{{
+                    folder.expanded || hasTreeFilter ? 'folder_open' : 'folder'
+                  }}</mat-icon>
+                  <span class="folder-name" [title]="folder.name">{{ folder.name }}</span>
+                  @if (folder.archived) {
+                    <span class="archived-badge">Arquivado</span>
+                  }
+                  <span class="folder-count">{{ reportCountByFolder(folder) }}</span>
+                </button>
+                @if (manageMode) {
+                  <button
+                    type="button"
+                    class="folder-plus"
+                    (click)="openCreateReportForFolder(folder, $event)"
+                    title="Novo relatório nesta pasta"
+                    [attr.aria-label]="'Novo relatório em ' + folder.name"
+                    >
+                    <mat-icon aria-hidden="true">add</mat-icon>
+                  </button>
+                }
+              </div>
+              @if (folder.expanded || hasTreeFilter) {
+                <div
+                  class="tree-reports"
+                  [id]="'tree-folder-' + folder.id"
+                  >
+                  @for (report of filteredReportsByFolder(folder); track report) {
+                    <button
+                      type="button"
+                      class="report-leaf"
+                      [class.archived]="report.archived"
+                      [class.active]="selectedReportId === report.id"
+                      [attr.aria-current]="selectedReportId === report.id ? 'true' : null"
+                      (click)="selectReport(report.id)"
+                      >
+                      <span class="min-w-0 flex-1 truncate" [title]="report.name">{{ report.name }}</span>
+                      @if (report.draft || (manageMode && report.openDraftVersion != null)) {
+                        <span
+                          class="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 py-px text-xs font-semibold text-warning-soft-text"
               [title]="
                 report.draft
                   ? 'Relatório criado como rascunho e nunca publicado'
                   : 'Existe um rascunho aguardando publicação'
               "
-            >
-              {{ report.draft ? 'Rascunho' : 'Rascunho v' + report.openDraftVersion + ' pendente' }}
-            </span>
-            <span class="archived-badge archived-badge--leaf" *ngIf="report.archived"
-              >Arquivado</span
-            >
-          </button>
-          <div class="tree-empty" *ngIf="filteredReportsByFolder(folder).length === 0">
-            Sem relatórios
-          </div>
-        </div>
-      </div>
-      <div class="tree-empty tree-empty--filter" *ngIf="filteredFolders.length === 0">
-        <span>Nenhum relatório encontrado.</span>
-        <app-button
-          *ngIf="treeFilter"
-          type="button"
-          tone="neutral"
-          variant="ghost"
-          size="sm"
-          (pressed)="clearTreeFilter()"
-        >
-          Limpar filtro
-        </app-button>
-      </div>
-    </div>
-  </aside>
-
-  <main class="content-panel">
-    <section class="filters grid content-start gap-3" *ngIf="!analysisMode || !compareResult">
-      <header class="report-header flex flex-wrap items-start justify-between gap-3">
-        <div class="flex min-w-0 items-start gap-2">
-          <app-button
-            *ngIf="sidebarCollapsed"
-            type="button"
-            class="icon-btn"
-            tone="neutral"
-            variant="outline"
-            size="sm"
-            icon="chevron_right"
-            ariaLabel="Mostrar pastas"
-            (pressed)="toggleSidebar()"
-          ></app-button>
-          <div class="title min-w-0">
-            <div class="text-xs text-[var(--text-muted)]" *ngIf="selectedFolder">
-              {{ selectedFolder.name }} /
-            </div>
-            <h2>{{ runResult?.name || selectedReport?.name || 'Selecione um relatório' }}</h2>
-            <p *ngIf="selectedReport?.description">{{ selectedReport?.description }}</p>
-            <p *ngIf="!selectedReport">Selecione um relatório na árvore.</p>
-          </div>
-        </div>
-        <div class="report-actions flex shrink-0 flex-wrap items-center gap-2">
-          <app-reports-ai-toolbar
-            *ngIf="manageMode"
-            (statusMessage)="setStatusMessage($event.message, $event.autoClearMs)"
-          ></app-reports-ai-toolbar>
-          <ng-container *ngIf="selectedReport">
-            <select
-              *ngIf="showTestVersionPicker"
-              class="ui-input w-auto min-w-[11rem]"
-              aria-label="Versão para executar"
-              title="Executar, PDF e Excel usam esta versão"
-              [ngModel]="testVersionNumber"
-              [ngModelOptions]="{ standalone: true }"
-              (ngModelChange)="selectTestVersion($event)"
-            >
-              <option [ngValue]="null">Versão em uso</option>
-              <option *ngFor="let v of testVersionOptions" [ngValue]="v.versionNumber">
-                {{ testVersionLabel(v) }}
-              </option>
-            </select>
-            <app-button
-              class="icon-excel"
-              type="button"
-              tone="neutral"
-              variant="outline"
-              icon="grid_on"
-              (pressed)="exportExcel()"
-              [disabled]="!hasResultRows || loadingExcel"
-            >
-              {{ loadingExcel ? 'Gerando Excel...' : 'Excel' }}
-            </app-button>
-            <app-button
-              *ngIf="canExportPdf"
-              class="icon-pdf"
-              type="button"
-              tone="neutral"
-              variant="outline"
-              icon="picture_as_pdf"
-              (pressed)="exportPdf()"
-              [disabled]="loadingPdf || !hasRequiredParamsForRun"
-            >
-              {{ loadingPdf ? 'Gerando PDF...' : 'PDF' }}
-            </app-button>
-            <app-button
-              type="button"
-              tone="primary"
-              variant="solid"
-              icon="play_arrow"
-              (pressed)="applyFilters()"
-              [disabled]="!canRunReport"
-            >
-              {{ loadingRun ? 'Executando...' : 'Executar' }}
-            </app-button>
-          </ng-container>
-          <button
-            *ngIf="manageMode && canWriteReports"
-            #actionsTrigger="matMenuTrigger"
-            type="button"
-            class="inline-flex min-h-9 w-9 items-center justify-center rounded-[10px] border border-solid border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)] hover:bg-[var(--chip-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--chip-bg-active)]"
-            [matMenuTriggerFor]="actionsMenu"
-            aria-label="Mais ações"
-          >
-            <mat-icon aria-hidden="true">more_horiz</mat-icon>
-          </button>
-        </div>
-      </header>
-
-      <div
-        class="card params-card"
-        [class.params-card--collapsed]="filtersCollapsed()"
-        *ngIf="selectedReport"
-      >
-        <div
-          id="reports-filters-fields"
-          class="filters-row flex flex-wrap items-end gap-x-3 gap-y-2"
-          *ngIf="orderedReportVariables.length && !filtersCollapsed()"
-        >
-          <ng-container *ngFor="let v of orderedReportVariables">
-            <ng-container
-              *ngTemplateOutlet="variableField; context: { $implicit: v }"
-            ></ng-container>
-          </ng-container>
-        </div>
-
-        <ng-template #variableField let-v>
-          <label class="var-field">
-            <span>{{ variableLabel(v) }} <em *ngIf="v.required">*</em></span>
-            <ng-container *ngIf="hasVariableOptions(v); else freeInput">
-              <ng-container *ngIf="!v.multiple; else multipleOptionsSelect">
-                <div class="var-autocomplete-wrap">
-                  <input
-                    matInput
-                    class="var-autocomplete ui-input"
-                    type="text"
-                    placeholder="Selecione ou digite para filtrar"
-                    [matAutocomplete]="varAuto"
-                    [ngModel]="variableOptionSearchText[v.key] || ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onVariableOptionSearchChange(v, $event)"
-                  />
-                  <span
-                    *ngIf="variableOptionsLoading(v)"
-                    class="var-input-loading"
-                    aria-hidden="true"
-                    title="Carregando opções"
-                  ></span>
-                  <span
-                    *ngIf="
-                      !variableOptionsLoading(v) &&
-                      !(
-                        (variableOptionSearchText[v.key] || '').trim() ||
-                        (variableInputs[v.key] || '').trim()
-                      )
-                    "
-                    class="var-input-caret"
-                    aria-hidden="true"
-                  >
-                    ▾
-                  </span>
-                  <button
-                    *ngIf="
-                      !variableOptionsLoading(v) &&
-                      ((variableOptionSearchText[v.key] || '').trim() ||
-                        (variableInputs[v.key] || '').trim())
-                    "
-                    type="button"
-                    class="var-input-clear"
-                    (mousedown)="$event.preventDefault()"
-                    (click)="clearVariableOption(v)"
-                    title="Limpar seleção"
-                    aria-label="Limpar seleção"
-                  >
-                    ×
-                  </button>
-                </div>
-                <mat-autocomplete
-                  #varAuto="matAutocomplete"
-                  class="report-var-options-panel"
-                  [displayWith]="displayVariableOption"
-                  (optionSelected)="onVariableOptionSelected(v, $event.option.value)"
-                >
-                  <mat-option *ngFor="let opt of filteredVariableOptionItems(v)" [value]="opt">
-                    {{ opt.descricao }}
-                  </mat-option>
-                  <mat-option *ngIf="!filteredVariableOptionItems(v).length" disabled>
-                    Sem opções
-                  </mat-option>
-                </mat-autocomplete>
-              </ng-container>
-              <ng-template #multipleOptionsSelect>
-                <app-reports-multi-select
-                  [options]="variableMultiSelectOptions(v)"
-                  [selectedValues]="variableMultiOptionSelections[v.key] || []"
-                  [placeholder]="'Selecione opções'"
-                  [loading]="variableOptionsLoading(v)"
-                  [disabled]="variableOptionsLoading(v)"
-                  (selectedValuesChange)="onVariableMultipleOptionValuesSelected(v, $event)"
-                ></app-reports-multi-select>
-              </ng-template>
-            </ng-container>
-            <ng-template #freeInput>
-              <ng-container *ngIf="v.multiple; else singleValueInput">
-                <textarea
-                  class="var-multi-input ui-textarea"
-                  rows="2"
-                  [(ngModel)]="variableInputs[v.key]"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onVariableInputChanged()"
-                  placeholder="Informe múltiplos valores separados por vírgula"
-                ></textarea>
-              </ng-container>
-              <ng-template #singleValueInput>
-                <ng-container [ngSwitch]="v.type">
-                  <input
-                    class="ui-input"
-                    *ngSwitchCase="'date'"
-                    type="date"
-                    [(ngModel)]="variableInputs[v.key]"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onVariableInputChanged()"
-                  />
-                  <input
-                    class="ui-input"
-                    *ngSwitchCase="'datetime'"
-                    type="datetime-local"
-                    [(ngModel)]="variableInputs[v.key]"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onVariableInputChanged()"
-                  />
-                  <input
-                    class="ui-input"
-                    *ngSwitchCase="'number'"
-                    type="number"
-                    [placeholder]="v.required ? '' : 'Opcional'"
-                    [(ngModel)]="variableInputs[v.key]"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onVariableInputChanged()"
-                  />
-                  <app-reports-multi-select
-                    *ngSwitchCase="'boolean'"
-                    [options]="booleanOptions"
-                    mode="single"
-                    [selectedValue]="variableInputs[v.key] || ''"
-                    placeholder="(padrao)"
-                    (selectedValueChange)="onVariableBooleanChange(v.key, $event)"
-                  ></app-reports-multi-select>
-                  <input
-                    class="ui-input"
-                    *ngSwitchDefault
-                    type="text"
-                    [placeholder]="v.required ? '' : 'Opcional'"
-                    [(ngModel)]="variableInputs[v.key]"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onVariableInputChanged()"
-                  />
-                </ng-container>
-              </ng-template>
-            </ng-template>
-          </label>
-        </ng-template>
-
-        <p class="params-error" *ngIf="paramsError">{{ paramsError }}</p>
-
-        <dl
-          class="filters-summary"
-          *ngIf="filtersCollapsed() && orderedReportVariables.length"
-          aria-label="Filtros aplicados"
-        >
-          <div class="filters-summary__item" *ngFor="let item of filtersSummary">
-            <dt>{{ item.label }}</dt>
-            <dd [title]="item.value">{{ item.value }}</dd>
-          </div>
-          <div class="filters-summary__item" *ngIf="!filtersSummary.length">
-            <dd>Nenhum filtro preenchido</dd>
-          </div>
-        </dl>
-
-        <div *ngIf="testVersionWarning" class="status-line status-line--warn" role="note">
-          <strong>Atenção</strong>
-          <span>{{ testVersionWarning }}</span>
-        </div>
-
-        <div class="report-tools flex flex-wrap items-center gap-1">
-          <app-button
-            *ngIf="hasSapCompare"
-            class="row-btn"
-            type="button"
-            tone="neutral"
-            variant="ghost"
-            size="sm"
-            icon="compare_arrows"
-            (pressed)="compareSelectedReport()"
-            [disabled]="loadingCompare || !canRunReport"
-          >
-            {{ loadingCompare ? 'Comparando...' : 'Comparar SAP' }}
-          </app-button>
-          <app-button
-            class="row-btn"
-            type="button"
-            tone="neutral"
-            variant="ghost"
-            size="sm"
-            icon="filter_alt_off"
-            (pressed)="clearAllFilters()"
-          >
-            Limpar
-          </app-button>
-          <ng-container *ngIf="hasSapCompare">
-            <button
-              type="button"
-              class="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[10px] border border-solid border-transparent bg-transparent px-2.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--chip-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--chip-bg-active)]"
-              [attr.aria-expanded]="advancedOpen()"
-              aria-controls="reports-advanced-panel"
-              (click)="toggleAdvanced()"
-            >
-              {{ advancedOpen() ? '−' : '+' }} Avançado{{
-                activeToleranceCount ? ' (' + activeToleranceCount + ')' : ''
-              }}
-            </button>
-          </ng-container>
-          <app-button
-            *ngIf="orderedReportVariables.length"
-            class="row-btn filters-toggle"
-            type="button"
-            tone="neutral"
-            variant="ghost"
-            size="sm"
-            [icon]="filtersCollapsed() ? 'unfold_more' : 'unfold_less'"
-            [ariaExpanded]="!filtersCollapsed()"
-            ariaControls="reports-filters-fields"
-            (pressed)="toggleFiltersCollapsed()"
-          >
-            {{ filtersCollapsed() ? 'Mostrar filtros' : 'Recolher filtros' }}
-          </app-button>
-        </div>
-
-        <div id="reports-advanced-panel" class="mt-2" *ngIf="hasSapCompare && advancedOpen()">
-          <app-reports-compare-tolerances
-            [rows]="compareToleranceRows"
-            [availableColumns]="availableComparisonColumns"
-            [error]="compareToleranceError"
-            (rowsChange)="onCompareToleranceRowsChange($event)"
-          ></app-reports-compare-tolerances>
-        </div>
-      </div>
-
-      <mat-menu #actionsMenu="matMenu" class="reports-actions-menu" xPosition="before">
-        <ng-container *ngIf="manageMode && canWriteReports">
-          <button
-            mat-menu-item
-            type="button"
-            (click)="openEditReportModal()"
-            [disabled]="!selectedReport"
-          >
-            <mat-icon aria-hidden="true">edit</mat-icon>
-            <span>Editar relatório</span>
-          </button>
-          <button
-            mat-menu-item
-            type="button"
-            (click)="openVersionsModal()"
-            [disabled]="!selectedReport"
-          >
-            <mat-icon aria-hidden="true">history</mat-icon>
-            <span>Versões</span>
-          </button>
-          <button
-            *ngIf="!selectedReport?.archived"
-            mat-menu-item
-            type="button"
-            (click)="archiveSelectedReport()"
-            [disabled]="!selectedReport"
-          >
-            <mat-icon aria-hidden="true">archive</mat-icon>
-            <span>Arquivar</span>
-          </button>
-          <button
-            *ngIf="selectedReport?.archived"
-            mat-menu-item
-            type="button"
-            (click)="unarchiveSelectedReport()"
-          >
-            <mat-icon aria-hidden="true">unarchive</mat-icon>
-            <span>Desarquivar</span>
-          </button>
-          <div role="separator" class="my-1 h-px bg-[var(--border-subtle)]"></div>
-          <button mat-menu-item type="button" (click)="openCreateReportModal()">
-            <mat-icon aria-hidden="true">add</mat-icon>
-            <span>Novo relatório</span>
-          </button>
-        </ng-container>
-      </mat-menu>
-
-      <div
-        *ngIf="!runResult && !compareResult"
-        class="card flex items-center justify-center gap-2 py-10 text-center text-[13px] text-[var(--text-muted)]"
-        aria-live="polite"
-      >
-        <ng-container *ngIf="loadingRun || loadingCompare; else idleHint">
-          <span class="result-loading-spinner" aria-hidden="true"></span>
-          <span>{{ loadingCompare ? 'Comparando com SAP...' : 'Executando relatório...' }}</span>
-        </ng-container>
-        <ng-template #idleHint>
-          <span *ngIf="!selectedReport">Selecione um relatório na árvore para começar.</span>
-          <span *ngIf="selectedReport && selectedReportVariables.length"
-            >Preencha os filtros e clique em <b>Executar</b> para ver os dados.</span
-          >
-          <span *ngIf="selectedReport && !selectedReportVariables.length"
-            >Clique em <b>Executar</b> para ver os dados.</span
-          >
-        </ng-template>
-      </div>
-    </section>
-
-    <section class="card ui-card ui-section table-card" *ngIf="runResult as result">
-      <div class="table-wrap">
-        <div class="result-loading-overlay" *ngIf="loadingRun" aria-live="polite" aria-busy="true">
-          <span class="result-loading-spinner" aria-hidden="true"></span>
-          <span>Executando relatório...</span>
-        </div>
-        <app-result-table
-          [columns]="result.columns"
-          [rows]="displayedRows"
-          emptyMessage="Sem resultado."
-          searchPlaceholder="Pesquisar no resultado SQL..."
-        ></app-result-table>
-      </div>
-      <div
-        class="table-more-actions"
-        *ngIf="result.meta.truncated || loadingMoreRows || loadingAllRows"
-      >
-        <app-button
-          type="button"
-          tone="neutral"
-          variant="outline"
-          (pressed)="loadMoreResults()"
-          [disabled]="!canLoadMoreRows"
-        >
-          {{ loadingMoreRows ? 'Carregando mais resultados...' : 'Carregar mais resultados' }}
-        </app-button>
-        <app-button
-          type="button"
-          tone="neutral"
-          variant="outline"
-          (pressed)="loadAllResults()"
-          [disabled]="!canLoadAllRows"
-        >
-          {{
-            loadingAllRows ? 'Carregando todos os resultados...' : 'Carregar todos os resultados'
-          }}
-        </app-button>
-        <span class="table-more-hint" *ngIf="!loadingMoreRows && !loadingAllRows">
-          Existem mais linhas disponíveis no relatório.
-        </span>
-      </div>
-      <footer class="table-meta" aria-live="polite">
-        <span
-          *ngIf="runResultVersionNumber !== null"
-          class="rounded-md bg-[var(--warning-soft)] px-2 py-0.5 font-semibold text-[var(--warning-soft-text)]"
-          >Resultado da v{{ runResultVersionNumber }} (prévia, não é a versão em uso)</span
-        >
-        <span
-          ><strong>{{ result.meta.rowCount }}</strong> linhas</span
-        >
-        <span *ngIf="displayedRows.length !== result.meta.rowCount"
-          >exibindo <strong>{{ displayedRows.length }}</strong></span
-        >
-        <span
-          >lote de <strong>{{ result.meta.size || 500 }}</strong></span
-        >
-        <span *ngIf="result.meta.elapsedMs"
-          >executado em <strong>{{ result.meta.elapsedMs }} ms</strong></span
-        >
-        <span *ngIf="result.meta.environment"
-          >ambiente <strong>{{ result.meta.environment }}</strong></span
-        >
-        <span *ngIf="result.meta.lastRunAt"
-          >última execução <strong>{{ result.meta.lastRunAt }}</strong></span
-        >
-      </footer>
-    </section>
-
-    <section
-      class="card ui-card ui-section table-card compare-card"
-      [class.compare-card--expanded]="compareExpanded"
-      *ngIf="compareResult as cmp"
-    >
-      <div class="table-meta">
-        <span class="metric-chip"
-          >Agromobi: <strong>{{ cmp.source1.rowCount }}</strong> linhas</span
-        >
-        <span class="metric-chip"
-          >SAP HANA: <strong>{{ cmp.source2.rowCount }}</strong> linhas</span
-        >
-        <ng-container *ngIf="cmp.diff">
-          <span class="metric-chip"
-            >Correspondências: <strong>{{ cmp.diff.matchCount }}</strong></span
-          >
-          <span class="metric-chip compare-chip--ok"
-            >Registros iguais:
-            <strong
-              >{{ cmp.diff.equalCount }} de {{ cmp.diff.matchCount }} —
-              {{ compareEqualPercent(cmp) }}%</strong
-            ></span
-          >
-          <span class="metric-chip compare-chip--diff compare-chip--primary"
-            >Registros diferentes:
-            <strong
-              >{{ cmp.diff.differentCount }} de {{ cmp.diff.matchCount }} —
-              {{ compareDifferentPercent(cmp) }}%</strong
-            ></span
-          >
-          <span class="metric-chip compare-chip--warn"
-            >Faltantes no SAP: <strong>{{ cmp.diff.onlyInSource1.length }}</strong></span
-          >
-          <span class="metric-chip compare-chip--warn"
-            >Faltantes no Agromobi: <strong>{{ cmp.diff.onlyInSource2.length }}</strong></span
-          >
-        </ng-container>
-      </div>
-      <div class="compare-alert" *ngIf="cmp.diff && compareDivergenceAlert(cmp)">
-        {{ compareDivergenceAlert(cmp) }}
-      </div>
-      <div class="compare-field-stats" *ngIf="cmp.diff && compareFieldStats(cmp).length">
-        <span class="compare-field-stats__label">Colunas com mais divergência:</span>
-        <span
-          class="compare-field-chip"
-          *ngFor="let stat of compareFieldStats(cmp)"
-          [title]="stat.field"
-        >
-          {{ stat.field }}: <strong>{{ stat.count }}</strong>
-        </span>
-      </div>
-      <div class="compare-mode-hint">{{ compareModeDescription }}</div>
-
-      <div
-        class="compare-duplicates"
-        *ngIf="showCompareDuplicatesSection && hasDuplicateKeysInCompare"
-      >
-        <div class="status-line status-line--warn" *ngIf="cmp.duplicateKeysSource1.length">
-          <strong>Chaves duplicadas em {{ compareDisplayLabel(cmp.source1.label) }}</strong>
-          <span>{{ formatDuplicateKeys(cmp.duplicateKeysSource1) }}</span>
-        </div>
-        <div class="status-line status-line--warn" *ngIf="cmp.duplicateKeysSource2.length">
-          <strong>Chaves duplicadas em {{ cmp.source2.label }}</strong>
-          <span>{{ formatDuplicateKeys(cmp.duplicateKeysSource2) }}</span>
-        </div>
-      </div>
-
-      <div class="compare-quick-filters">
-        <button
-          type="button"
-          class="compare-filter-btn"
-          [class.compare-filter-btn--active]="compareQuickFilter === 'all'"
-          (click)="compareQuickFilter = 'all'"
-        >
-          Tudo
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn"
-          [class.compare-filter-btn--active]="compareQuickFilter === 'different'"
-          (click)="compareQuickFilter = 'different'"
-        >
-          Só diferentes
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn"
-          [class.compare-filter-btn--active]="compareQuickFilter === 'missingInSystem'"
-          (click)="compareQuickFilter = 'missingInSystem'"
-        >
-          Só faltantes no Agromobi
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn"
-          [class.compare-filter-btn--active]="compareQuickFilter === 'missingInSap'"
-          (click)="compareQuickFilter = 'missingInSap'"
-        >
-          Só faltantes no SAP
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn"
-          [class.compare-filter-btn--active]="compareQuickFilter === 'duplicates'"
-          (click)="compareQuickFilter = 'duplicates'"
-        >
-          Somente chaves duplicadas
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn compare-filter-btn--action"
-          (click)="exportCompareExcel()"
-          [disabled]="loadingCompareExcel || !cmp.diff"
-        >
-          {{ loadingCompareExcel ? 'Gerando Excel...' : 'Exportar diferenças (.xlsx)' }}
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn compare-filter-btn--action compare-filter-btn--raw-export"
-          (click)="exportCompareRawExcel()"
-          [disabled]="loadingCompareRawExcel"
-        >
-          {{ loadingCompareRawExcel ? 'Gerando Excel...' : 'Exportar resultados (.xlsx)' }}
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn compare-filter-btn--expand"
-          (click)="compareExpanded = !compareExpanded"
-        >
-          {{ compareExpanded ? 'Recolher comparação' : 'Expandir comparação' }}
-        </button>
-        <button
-          type="button"
-          class="compare-filter-btn compare-filter-btn--analysis"
-          [class.compare-filter-btn--active]="analysisMode"
-          (click)="toggleAnalysisMode()"
-        >
-          {{ analysisMode ? 'Sair do modo análise' : 'Modo análise' }}
-        </button>
-      </div>
-
-      <ng-container *ngIf="cmp.diff">
-        <div class="compare-raw-toolbar">
-          <button
-            type="button"
-            class="compare-raw-toggle"
-            (click)="showCompareRawData = !showCompareRawData"
-          >
-            {{ showCompareRawData ? 'Ocultar resultados completos' : 'Ver resultados completos' }}
-          </button>
-          <ng-container *ngIf="showCompareRawData">
-            <button
-              type="button"
-              class="compare-filter-btn"
-              [class.compare-filter-btn--active]="compareSourceFilter === 'both'"
-              (click)="compareSourceFilter = 'both'"
-            >
-              Ambos
-            </button>
-            <button
-              type="button"
-              class="compare-filter-btn"
-              [class.compare-filter-btn--active]="compareSourceFilter === 'source1'"
-              (click)="compareSourceFilter = 'source1'"
-            >
-              Só {{ compareDisplayLabel(cmp.source1.label) }}
-            </button>
-            <button
-              type="button"
-              class="compare-filter-btn"
-              [class.compare-filter-btn--active]="compareSourceFilter === 'source2'"
-              (click)="compareSourceFilter = 'source2'"
-            >
-              Só {{ cmp.source2.label || 'SAP' }}
-            </button>
-          </ng-container>
-        </div>
-      </ng-container>
-
-      <div class="compare-body">
-        <ng-container *ngIf="(!cmp.diff || showCompareRawData) && compareQuickFilter === 'all'">
-          <div class="compare-section compare-sources">
-            <div class="compare-source" *ngIf="showCompareSource1">
-              <div class="compare-source__label">
-                {{ compareDisplayLabel(cmp.source1.label) }} (exibindo
-                {{ (cmp.source1.rows | slice: 0 : compareRawRowLimit).length }} de
-                {{ cmp.source1.rowCount }} linhas)
+                          >
+                          {{ report.draft ? 'Rascunho' : 'Rascunho v' + report.openDraftVersion + ' pendente' }}
+                        </span>
+                      }
+                      @if (report.archived) {
+                        <span class="archived-badge archived-badge--leaf"
+                          >Arquivado</span
+                          >
+                        }
+                      </button>
+                    }
+                    @if (filteredReportsByFolder(folder).length === 0) {
+                      <div class="tree-empty">
+                        Sem relatórios
+                      </div>
+                    }
+                  </div>
+                }
               </div>
-              <div class="table-wrap">
-                <app-result-table
-                  [columns]="cmp.source1.columns"
-                  [rows]="cmp.source1.rows | slice: 0 : compareRawRowLimit"
-                  emptyMessage="Sem resultado."
+            }
+            @if (filteredFolders.length === 0) {
+              <div class="tree-empty tree-empty--filter">
+                <span>Nenhum relatório encontrado.</span>
+                @if (treeFilter) {
+                  <app-button
+                    type="button"
+                    tone="neutral"
+                    variant="ghost"
+                    size="sm"
+                    (pressed)="clearTreeFilter()"
+                    >
+                    Limpar filtro
+                  </app-button>
+                }
+              </div>
+            }
+          </div>
+        </aside>
+      }
+
+      <main class="content-panel">
+        @if (!analysisMode || !compareResult) {
+          <section class="filters grid content-start gap-3">
+            <header class="report-header flex flex-wrap items-start justify-between gap-3">
+              <div class="flex min-w-0 items-start gap-2">
+                @if (sidebarCollapsed) {
+                  <app-button
+                    type="button"
+                    class="icon-btn"
+                    tone="neutral"
+                    variant="outline"
+                    size="sm"
+                    icon="chevron_right"
+                    ariaLabel="Mostrar pastas"
+                    (pressed)="toggleSidebar()"
+                  ></app-button>
+                }
+                <div class="title min-w-0">
+                  @if (selectedFolder) {
+                    <div class="text-xs text-[var(--text-muted)]">
+                      {{ selectedFolder.name }} /
+                    </div>
+                  }
+                  <h2>{{ runResult?.name || selectedReport?.name || 'Selecione um relatório' }}</h2>
+                  @if (selectedReport?.description) {
+                    <p>{{ selectedReport?.description }}</p>
+                  }
+                  @if (!selectedReport) {
+                    <p>Selecione um relatório na árvore.</p>
+                  }
+                </div>
+              </div>
+              <div class="report-actions flex shrink-0 flex-wrap items-center gap-2">
+                @if (manageMode) {
+                  <app-reports-ai-toolbar
+                    (statusMessage)="setStatusMessage($event.message, $event.autoClearMs)"
+                  ></app-reports-ai-toolbar>
+                }
+                @if (selectedReport) {
+                  @if (showTestVersionPicker) {
+                    <select
+                      class="ui-input w-auto min-w-[11rem]"
+                      aria-label="Versão para executar"
+                      title="Executar, PDF e Excel usam esta versão"
+                      [ngModel]="testVersionNumber"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="selectTestVersion($event)"
+                      >
+                      <option [ngValue]="null">Versão em uso</option>
+                      @for (v of testVersionOptions; track v) {
+                        <option [ngValue]="v.versionNumber">
+                          {{ testVersionLabel(v) }}
+                        </option>
+                      }
+                    </select>
+                  }
+                  <app-button
+                    class="icon-excel"
+                    type="button"
+                    tone="neutral"
+                    variant="outline"
+                    icon="grid_on"
+                    (pressed)="exportExcel()"
+                    [disabled]="!hasResultRows || loadingExcel"
+                    >
+                    {{ loadingExcel ? 'Gerando Excel...' : 'Excel' }}
+                  </app-button>
+                  @if (canExportPdf) {
+                    <app-button
+                      class="icon-pdf"
+                      type="button"
+                      tone="neutral"
+                      variant="outline"
+                      icon="picture_as_pdf"
+                      (pressed)="exportPdf()"
+                      [disabled]="loadingPdf || !hasRequiredParamsForRun"
+                      >
+                      {{ loadingPdf ? 'Gerando PDF...' : 'PDF' }}
+                    </app-button>
+                  }
+                  <app-button
+                    type="button"
+                    tone="primary"
+                    variant="solid"
+                    icon="play_arrow"
+                    (pressed)="applyFilters()"
+                    [disabled]="!canRunReport"
+                    >
+                    {{ loadingRun ? 'Executando...' : 'Executar' }}
+                  </app-button>
+                }
+                @if (manageMode && canWriteReports) {
+                  <button
+                    #actionsTrigger="matMenuTrigger"
+                    type="button"
+                    class="inline-flex min-h-9 w-9 items-center justify-center rounded-[10px] border border-solid border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-primary)] hover:bg-[var(--chip-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--chip-bg-active)]"
+                    [matMenuTriggerFor]="actionsMenu"
+                    aria-label="Mais ações"
+                    >
+                    <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                  </button>
+                }
+              </div>
+            </header>
+            @if (selectedReport) {
+              <div
+                class="card params-card"
+                [class.params-card--collapsed]="filtersCollapsed()"
+                >
+                @if (orderedReportVariables.length && !filtersCollapsed()) {
+                  <div
+                    id="reports-filters-fields"
+                    class="filters-row flex flex-wrap items-end gap-x-3 gap-y-2"
+                    >
+                    @for (v of orderedReportVariables; track v) {
+                      <ng-container
+                        *ngTemplateOutlet="variableField; context: { $implicit: v }"
+                      ></ng-container>
+                    }
+                  </div>
+                }
+                <ng-template #variableField let-v>
+                  <label class="var-field">
+                    <span>{{ variableLabel(v) }} @if (v.required) {
+                      <em>*</em>
+                    }</span>
+                    @if (hasVariableOptions(v)) {
+                      @if (!v.multiple) {
+                        <div class="var-autocomplete-wrap">
+                          <input
+                            matInput
+                            class="var-autocomplete ui-input"
+                            type="text"
+                            placeholder="Selecione ou digite para filtrar"
+                            [matAutocomplete]="varAuto"
+                            [ngModel]="variableOptionSearchText[v.key] || ''"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="onVariableOptionSearchChange(v, $event)"
+                            />
+                          @if (variableOptionsLoading(v)) {
+                            <span
+                              class="var-input-loading"
+                              aria-hidden="true"
+                              title="Carregando opções"
+                            ></span>
+                          }
+                          @if (
+                            !variableOptionsLoading(v) &&
+                            !(
+                            (variableOptionSearchText[v.key] || '').trim() ||
+                            (variableInputs[v.key] || '').trim()
+                            )
+                            ) {
+                            <span
+                              class="var-input-caret"
+                              aria-hidden="true"
+                              >
+                              ▾
+                            </span>
+                          }
+                          @if (
+                            !variableOptionsLoading(v) &&
+                            ((variableOptionSearchText[v.key] || '').trim() ||
+                            (variableInputs[v.key] || '').trim())
+                            ) {
+                            <button
+                              type="button"
+                              class="var-input-clear"
+                              (mousedown)="$event.preventDefault()"
+                              (click)="clearVariableOption(v)"
+                              title="Limpar seleção"
+                              aria-label="Limpar seleção"
+                              >
+                              ×
+                            </button>
+                          }
+                        </div>
+                        <mat-autocomplete
+                          #varAuto="matAutocomplete"
+                          class="report-var-options-panel"
+                          [displayWith]="displayVariableOption"
+                          (optionSelected)="onVariableOptionSelected(v, $event.option.value)"
+                          >
+                          @for (opt of filteredVariableOptionItems(v); track opt) {
+                            <mat-option [value]="opt">
+                              {{ opt.descricao }}
+                            </mat-option>
+                          }
+                          @if (!filteredVariableOptionItems(v).length) {
+                            <mat-option disabled>
+                              Sem opções
+                            </mat-option>
+                          }
+                        </mat-autocomplete>
+                      } @else {
+                        <app-reports-multi-select
+                          [options]="variableMultiSelectOptions(v)"
+                          [selectedValues]="variableMultiOptionSelections[v.key] || []"
+                          [placeholder]="'Selecione opções'"
+                          [loading]="variableOptionsLoading(v)"
+                          [disabled]="variableOptionsLoading(v)"
+                          (selectedValuesChange)="onVariableMultipleOptionValuesSelected(v, $event)"
+                        ></app-reports-multi-select>
+                      }
+                    } @else {
+                      @if (v.multiple) {
+                        <textarea
+                          class="var-multi-input ui-textarea"
+                          rows="2"
+                          [(ngModel)]="variableInputs[v.key]"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onVariableInputChanged()"
+                          placeholder="Informe múltiplos valores separados por vírgula"
+                        ></textarea>
+                      } @else {
+                        @switch (v.type) {
+                          @case ('date') {
+                            <input
+                              class="ui-input"
+                              type="date"
+                              [(ngModel)]="variableInputs[v.key]"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="onVariableInputChanged()"
+                              />
+                          }
+                          @case ('datetime') {
+                            <input
+                              class="ui-input"
+                              type="datetime-local"
+                              [(ngModel)]="variableInputs[v.key]"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="onVariableInputChanged()"
+                              />
+                          }
+                          @case ('number') {
+                            <input
+                              class="ui-input"
+                              type="number"
+                              [placeholder]="v.required ? '' : 'Opcional'"
+                              [(ngModel)]="variableInputs[v.key]"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="onVariableInputChanged()"
+                              />
+                          }
+                          @case ('boolean') {
+                            <app-reports-multi-select
+                              [options]="booleanOptions"
+                              mode="single"
+                              [selectedValue]="variableInputs[v.key] || ''"
+                              placeholder="(padrao)"
+                              (selectedValueChange)="onVariableBooleanChange(v.key, $event)"
+                            ></app-reports-multi-select>
+                          }
+                          @default {
+                            <input
+                              class="ui-input"
+                              type="text"
+                              [placeholder]="v.required ? '' : 'Opcional'"
+                              [(ngModel)]="variableInputs[v.key]"
+                              [ngModelOptions]="{ standalone: true }"
+                              (ngModelChange)="onVariableInputChanged()"
+                              />
+                          }
+                        }
+                      }
+                    }
+                  </label>
+                </ng-template>
+                @if (paramsError) {
+                  <p class="params-error">{{ paramsError }}</p>
+                }
+                @if (filtersCollapsed() && orderedReportVariables.length) {
+                  <dl
+                    class="filters-summary"
+                    aria-label="Filtros aplicados"
+                    >
+                    @for (item of filtersSummary; track item.key) {
+                      <div class="filters-summary__item">
+                        <dt>{{ item.label }}</dt>
+                        <dd [title]="item.value">{{ item.value }}</dd>
+                      </div>
+                    }
+                    @if (!filtersSummary.length) {
+                      <div class="filters-summary__item">
+                        <dd>Nenhum filtro preenchido</dd>
+                      </div>
+                    }
+                  </dl>
+                }
+                @if (testVersionWarning) {
+                  <div class="status-line status-line--warn" role="note">
+                    <strong>Atenção</strong>
+                    <span>{{ testVersionWarning }}</span>
+                  </div>
+                }
+                <div class="report-tools flex flex-wrap items-center gap-1">
+                  @if (hasSapCompare) {
+                    <app-button
+                      class="row-btn"
+                      type="button"
+                      tone="neutral"
+                      variant="ghost"
+                      size="sm"
+                      icon="compare_arrows"
+                      (pressed)="compareSelectedReport()"
+                      [disabled]="loadingCompare || !canRunReport"
+                      >
+                      {{ loadingCompare ? 'Comparando...' : 'Comparar SAP' }}
+                    </app-button>
+                  }
+                  <app-button
+                    class="row-btn"
+                    type="button"
+                    tone="neutral"
+                    variant="ghost"
+                    size="sm"
+                    icon="filter_alt_off"
+                    (pressed)="clearAllFilters()"
+                    >
+                    Limpar
+                  </app-button>
+                  @if (hasSapCompare) {
+                    <button
+                      type="button"
+                      class="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[10px] border border-solid border-transparent bg-transparent px-2.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--chip-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--chip-bg-active)]"
+                      [attr.aria-expanded]="advancedOpen()"
+                      aria-controls="reports-advanced-panel"
+                      (click)="toggleAdvanced()"
+                      >
+                      {{ advancedOpen() ? '−' : '+' }} Avançado{{
+                      activeToleranceCount ? ' (' + activeToleranceCount + ')' : ''
+                      }}
+                    </button>
+                  }
+                  @if (orderedReportVariables.length) {
+                    <app-button
+                      class="row-btn filters-toggle"
+                      type="button"
+                      tone="neutral"
+                      variant="ghost"
+                      size="sm"
+                      [icon]="filtersCollapsed() ? 'unfold_more' : 'unfold_less'"
+                      [ariaExpanded]="!filtersCollapsed()"
+                      ariaControls="reports-filters-fields"
+                      (pressed)="toggleFiltersCollapsed()"
+                      >
+                      {{ filtersCollapsed() ? 'Mostrar filtros' : 'Recolher filtros' }}
+                    </app-button>
+                  }
+                </div>
+                @if (hasSapCompare && advancedOpen()) {
+                  <div id="reports-advanced-panel" class="mt-2">
+                    <app-reports-compare-tolerances
+                      [rows]="compareToleranceRows"
+                      [availableColumns]="availableComparisonColumns"
+                      [error]="compareToleranceError"
+                      (rowsChange)="onCompareToleranceRowsChange($event)"
+                    ></app-reports-compare-tolerances>
+                  </div>
+                }
+              </div>
+            }
+            <mat-menu #actionsMenu="matMenu" class="reports-actions-menu" xPosition="before">
+              @if (manageMode && canWriteReports) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  (click)="openEditReportModal()"
+                  [disabled]="!selectedReport"
+                  >
+                  <mat-icon aria-hidden="true">edit</mat-icon>
+                  <span>Editar relatório</span>
+                </button>
+                <button
+                  mat-menu-item
+                  type="button"
+                  (click)="openVersionsModal()"
+                  [disabled]="!selectedReport"
+                  >
+                  <mat-icon aria-hidden="true">history</mat-icon>
+                  <span>Versões</span>
+                </button>
+                @if (!selectedReport?.archived) {
+                  <button
+                    mat-menu-item
+                    type="button"
+                    (click)="archiveSelectedReport()"
+                    [disabled]="!selectedReport"
+                    >
+                    <mat-icon aria-hidden="true">archive</mat-icon>
+                    <span>Arquivar</span>
+                  </button>
+                }
+                @if (selectedReport?.archived) {
+                  <button
+                    mat-menu-item
+                    type="button"
+                    (click)="unarchiveSelectedReport()"
+                    >
+                    <mat-icon aria-hidden="true">unarchive</mat-icon>
+                    <span>Desarquivar</span>
+                  </button>
+                }
+                <div role="separator" class="my-1 h-px bg-[var(--border-subtle)]"></div>
+                <button mat-menu-item type="button" (click)="openCreateReportModal()">
+                  <mat-icon aria-hidden="true">add</mat-icon>
+                  <span>Novo relatório</span>
+                </button>
+              }
+            </mat-menu>
+            @if (!runResult && !compareResult) {
+              <div
+                class="card flex items-center justify-center gap-2 py-10 text-center text-[13px] text-[var(--text-muted)]"
+                aria-live="polite"
+                >
+                @if (loadingRun || loadingCompare) {
+                  <span class="result-loading-spinner" aria-hidden="true"></span>
+                  <span>{{ loadingCompare ? 'Comparando com SAP...' : 'Executando relatório...' }}</span>
+                } @else {
+                  @if (!selectedReport) {
+                    <span>Selecione um relatório na árvore para começar.</span>
+                  }
+                  @if (selectedReport && selectedReportVariables.length) {
+                    <span
+                      >Preencha os filtros e clique em <b>Executar</b> para ver os dados.</span
+                      >
+                    }
+                    @if (selectedReport && !selectedReportVariables.length) {
+                      <span
+                        >Clique em <b>Executar</b> para ver os dados.</span
+                        >
+                      }
+                    }
+                  </div>
+                }
+              </section>
+            }
+
+            @if (runResult; as result) {
+              <section class="card ui-card ui-section table-card">
+                <div class="table-wrap">
+                  @if (loadingRun) {
+                    <div class="result-loading-overlay" aria-live="polite" aria-busy="true">
+                      <span class="result-loading-spinner" aria-hidden="true"></span>
+                      <span>Executando relatório...</span>
+                    </div>
+                  }
+                  <app-result-table
+                    [columns]="result.columns"
+                    [rows]="displayedRows"
+                    emptyMessage="Sem resultado."
+                    searchPlaceholder="Pesquisar no resultado SQL..."
+                  ></app-result-table>
+                </div>
+                @if (result.meta.truncated || loadingMoreRows || loadingAllRows) {
+                  <div
+                    class="table-more-actions"
+                    >
+                    <app-button
+                      type="button"
+                      tone="neutral"
+                      variant="outline"
+                      (pressed)="loadMoreResults()"
+                      [disabled]="!canLoadMoreRows"
+                      >
+                      {{ loadingMoreRows ? 'Carregando mais resultados...' : 'Carregar mais resultados' }}
+                    </app-button>
+                    <app-button
+                      type="button"
+                      tone="neutral"
+                      variant="outline"
+                      (pressed)="loadAllResults()"
+                      [disabled]="!canLoadAllRows"
+                      >
+                      {{
+                      loadingAllRows ? 'Carregando todos os resultados...' : 'Carregar todos os resultados'
+                      }}
+                    </app-button>
+                    @if (!loadingMoreRows && !loadingAllRows) {
+                      <span class="table-more-hint">
+                        Existem mais linhas disponíveis no relatório.
+                      </span>
+                    }
+                  </div>
+                }
+                <footer class="table-meta" aria-live="polite">
+                  @if (runResultVersionNumber !== null) {
+                    <span
+                      class="rounded-md bg-[var(--warning-soft)] px-2 py-0.5 font-semibold text-[var(--warning-soft-text)]"
+                      >Resultado da v{{ runResultVersionNumber }} (prévia, não é a versão em uso)</span
+                      >
+                    }
+                    <span
+                      ><strong>{{ result.meta.rowCount }}</strong> linhas</span
+                      >
+                      @if (displayedRows.length !== result.meta.rowCount) {
+                        <span
+                          >exibindo <strong>{{ displayedRows.length }}</strong></span
+                          >
+                        }
+                        <span
+                          >lote de <strong>{{ result.meta.size || 500 }}</strong></span
+                          >
+                          @if (result.meta.elapsedMs) {
+                            <span
+                              >executado em <strong>{{ result.meta.elapsedMs }} ms</strong></span
+                              >
+                            }
+                            @if (result.meta.environment) {
+                              <span
+                                >ambiente <strong>{{ result.meta.environment }}</strong></span
+                                >
+                              }
+                              @if (result.meta.lastRunAt) {
+                                <span
+                                  >última execução <strong>{{ result.meta.lastRunAt }}</strong></span
+                                  >
+                                }
+                              </footer>
+                            </section>
+                          }
+
+                          @if (compareResult; as cmp) {
+                            <section
+                              class="card ui-card ui-section table-card compare-card"
+                              [class.compare-card--expanded]="compareExpanded"
+                              >
+                              <div class="table-meta">
+                                <span class="metric-chip"
+                                  >Agromobi: <strong>{{ cmp.source1.rowCount }}</strong> linhas</span
+                                  >
+                                  <span class="metric-chip"
+                                    >SAP HANA: <strong>{{ cmp.source2.rowCount }}</strong> linhas</span
+                                    >
+                                    @if (cmp.diff) {
+                                      <span class="metric-chip"
+                                        >Correspondências: <strong>{{ cmp.diff.matchCount }}</strong></span
+                                        >
+                                        <span class="metric-chip compare-chip--ok"
+                                          >Registros iguais:
+                                          <strong
+                                            >{{ cmp.diff.equalCount }} de {{ cmp.diff.matchCount }} —
+                                            {{ compareEqualPercent(cmp) }}%</strong
+                                            ></span
+                                            >
+                                            <span class="metric-chip compare-chip--diff compare-chip--primary"
+                                              >Registros diferentes:
+                                              <strong
+                                                >{{ cmp.diff.differentCount }} de {{ cmp.diff.matchCount }} —
+                                                {{ compareDifferentPercent(cmp) }}%</strong
+                                                ></span
+                                                >
+                                                <span class="metric-chip compare-chip--warn"
+                                                  >Faltantes no SAP: <strong>{{ cmp.diff.onlyInSource1.length }}</strong></span
+                                                  >
+                                                  <span class="metric-chip compare-chip--warn"
+                                                    >Faltantes no Agromobi: <strong>{{ cmp.diff.onlyInSource2.length }}</strong></span
+                                                    >
+                                                  }
+                                                </div>
+                                                @if (cmp.diff && compareDivergenceAlert(cmp)) {
+                                                  <div class="compare-alert">
+                                                    {{ compareDivergenceAlert(cmp) }}
+                                                  </div>
+                                                }
+                                                @if (cmp.diff && compareFieldStats(cmp).length) {
+                                                  <div class="compare-field-stats">
+                                                    <span class="compare-field-stats__label">Colunas com mais divergência:</span>
+                                                    @for (stat of compareFieldStats(cmp); track stat) {
+                                                      <span
+                                                        class="compare-field-chip"
+                                                        [title]="stat.field"
+                                                        >
+                                                        {{ stat.field }}: <strong>{{ stat.count }}</strong>
+                                                      </span>
+                                                    }
+                                                  </div>
+                                                }
+                                                <div class="compare-mode-hint">{{ compareModeDescription }}</div>
+                                                @if (showCompareDuplicatesSection && hasDuplicateKeysInCompare) {
+                                                  <div
+                                                    class="compare-duplicates"
+                                                    >
+                                                    @if (cmp.duplicateKeysSource1.length) {
+                                                      <div class="status-line status-line--warn">
+                                                        <strong>Chaves duplicadas em {{ compareDisplayLabel(cmp.source1.label) }}</strong>
+                                                        <span>{{ formatDuplicateKeys(cmp.duplicateKeysSource1) }}</span>
+                                                      </div>
+                                                    }
+                                                    @if (cmp.duplicateKeysSource2.length) {
+                                                      <div class="status-line status-line--warn">
+                                                        <strong>Chaves duplicadas em {{ cmp.source2.label }}</strong>
+                                                        <span>{{ formatDuplicateKeys(cmp.duplicateKeysSource2) }}</span>
+                                                      </div>
+                                                    }
+                                                  </div>
+                                                }
+                                                <div class="compare-quick-filters">
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn"
+                                                    [class.compare-filter-btn--active]="compareQuickFilter === 'all'"
+                                                    (click)="compareQuickFilter = 'all'"
+                                                    >
+                                                    Tudo
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn"
+                                                    [class.compare-filter-btn--active]="compareQuickFilter === 'different'"
+                                                    (click)="compareQuickFilter = 'different'"
+                                                    >
+                                                    Só diferentes
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn"
+                                                    [class.compare-filter-btn--active]="compareQuickFilter === 'missingInSystem'"
+                                                    (click)="compareQuickFilter = 'missingInSystem'"
+                                                    >
+                                                    Só faltantes no Agromobi
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn"
+                                                    [class.compare-filter-btn--active]="compareQuickFilter === 'missingInSap'"
+                                                    (click)="compareQuickFilter = 'missingInSap'"
+                                                    >
+                                                    Só faltantes no SAP
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn"
+                                                    [class.compare-filter-btn--active]="compareQuickFilter === 'duplicates'"
+                                                    (click)="compareQuickFilter = 'duplicates'"
+                                                    >
+                                                    Somente chaves duplicadas
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn compare-filter-btn--action"
+                                                    (click)="exportCompareExcel()"
+                                                    [disabled]="loadingCompareExcel || !cmp.diff"
+                                                    >
+                                                    {{ loadingCompareExcel ? 'Gerando Excel...' : 'Exportar diferenças (.xlsx)' }}
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn compare-filter-btn--action compare-filter-btn--raw-export"
+                                                    (click)="exportCompareRawExcel()"
+                                                    [disabled]="loadingCompareRawExcel"
+                                                    >
+                                                    {{ loadingCompareRawExcel ? 'Gerando Excel...' : 'Exportar resultados (.xlsx)' }}
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn compare-filter-btn--expand"
+                                                    (click)="compareExpanded = !compareExpanded"
+                                                    >
+                                                    {{ compareExpanded ? 'Recolher comparação' : 'Expandir comparação' }}
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    class="compare-filter-btn compare-filter-btn--analysis"
+                                                    [class.compare-filter-btn--active]="analysisMode"
+                                                    (click)="toggleAnalysisMode()"
+                                                    >
+                                                    {{ analysisMode ? 'Sair do modo análise' : 'Modo análise' }}
+                                                  </button>
+                                                </div>
+                                                @if (cmp.diff) {
+                                                  <div class="compare-raw-toolbar">
+                                                    <button
+                                                      type="button"
+                                                      class="compare-raw-toggle"
+                                                      (click)="showCompareRawData = !showCompareRawData"
+                                                      >
+                                                      {{ showCompareRawData ? 'Ocultar resultados completos' : 'Ver resultados completos' }}
+                                                    </button>
+                                                    @if (showCompareRawData) {
+                                                      <button
+                                                        type="button"
+                                                        class="compare-filter-btn"
+                                                        [class.compare-filter-btn--active]="compareSourceFilter === 'both'"
+                                                        (click)="compareSourceFilter = 'both'"
+                                                        >
+                                                        Ambos
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        class="compare-filter-btn"
+                                                        [class.compare-filter-btn--active]="compareSourceFilter === 'source1'"
+                                                        (click)="compareSourceFilter = 'source1'"
+                                                        >
+                                                        Só {{ compareDisplayLabel(cmp.source1.label) }}
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        class="compare-filter-btn"
+                                                        [class.compare-filter-btn--active]="compareSourceFilter === 'source2'"
+                                                        (click)="compareSourceFilter = 'source2'"
+                                                        >
+                                                        Só {{ cmp.source2.label || 'SAP' }}
+                                                      </button>
+                                                    }
+                                                  </div>
+                                                }
+                                                <div class="compare-body">
+                                                  @if ((!cmp.diff || showCompareRawData) && compareQuickFilter === 'all') {
+                                                    <div class="compare-section compare-sources">
+                                                      @if (showCompareSource1) {
+                                                        <div class="compare-source">
+                                                          <div class="compare-source__label">
+                                                            {{ compareDisplayLabel(cmp.source1.label) }} (exibindo
+                                                            {{ (cmp.source1.rows | slice: 0 : compareRawRowLimit).length }} de
+                                                            {{ cmp.source1.rowCount }} linhas)
+                                                          </div>
+                                                          <div class="table-wrap">
+                                                            <app-result-table
+                                                              [columns]="cmp.source1.columns"
+                                                              [rows]="cmp.source1.rows | slice: 0 : compareRawRowLimit"
+                                                              emptyMessage="Sem resultado."
                   [searchPlaceholder]="
                     'Pesquisar nos resultados de ' + compareDisplayLabel(cmp.source1.label) + '...'
                   "
-                ></app-result-table>
-              </div>
-            </div>
-            <div class="compare-source" *ngIf="showCompareSource2">
-              <div class="compare-source__label">
-                {{ cmp.source2.label }} (exibindo
-                {{ (cmp.source2.rows | slice: 0 : compareRawRowLimit).length }} de
-                {{ cmp.source2.rowCount }} linhas)
-              </div>
-              <div class="table-wrap">
-                <app-result-table
-                  [columns]="cmp.source2.columns"
-                  [rows]="cmp.source2.rows | slice: 0 : compareRawRowLimit"
-                  emptyMessage="Sem resultado."
+                                                            ></app-result-table>
+                                                          </div>
+                                                        </div>
+                                                      }
+                                                      @if (showCompareSource2) {
+                                                        <div class="compare-source">
+                                                          <div class="compare-source__label">
+                                                            {{ cmp.source2.label }} (exibindo
+                                                            {{ (cmp.source2.rows | slice: 0 : compareRawRowLimit).length }} de
+                                                            {{ cmp.source2.rowCount }} linhas)
+                                                          </div>
+                                                          <div class="table-wrap">
+                                                            <app-result-table
+                                                              [columns]="cmp.source2.columns"
+                                                              [rows]="cmp.source2.rows | slice: 0 : compareRawRowLimit"
+                                                              emptyMessage="Sem resultado."
                   [searchPlaceholder]="
                     'Pesquisar nos resultados de ' + (cmp.source2.label || 'SAP') + '...'
                   "
-                ></app-result-table>
-              </div>
-            </div>
-          </div>
-          <div
-            class="compare-raw-more"
-            *ngIf="
-              cmp.source1.rows.length > compareRawRowLimit ||
-              cmp.source2.rows.length > compareRawRowLimit
-            "
-          >
-            <button
-              type="button"
-              class="compare-filter-btn compare-filter-btn--expand"
-              (click)="showMoreCompareRawRows()"
-            >
-              Mostrar mais linhas
-            </button>
-          </div>
-        </ng-container>
+                                                            ></app-result-table>
+                                                          </div>
+                                                        </div>
+                                                      }
+                                                    </div>
+                                                    @if (
+                                                      cmp.source1.rows.length > compareRawRowLimit ||
+                                                      cmp.source2.rows.length > compareRawRowLimit
+                                                      ) {
+                                                      <div
+                                                        class="compare-raw-more"
+                                                        >
+                                                        <button
+                                                          type="button"
+                                                          class="compare-filter-btn compare-filter-btn--expand"
+                                                          (click)="showMoreCompareRawRows()"
+                                                          >
+                                                          Mostrar mais linhas
+                                                        </button>
+                                                      </div>
+                                                    }
+                                                  }
+                                                  @if (cmp.diff) {
+                                                    @if (
+                                                      (showCompareMissingInSapSection && cmp.diff.onlyInSource1.length) ||
+                                                      (showCompareMissingInSystemSection && cmp.diff.onlyInSource2.length)
+                                                      ) {
+                                                      <div
+                                                        class="compare-section compare-sources"
+                                                        >
+                                                        @if (showCompareMissingInSapSection) {
+                                                          <div class="compare-source">
+                                                            <div class="compare-source__label compare-source__label--warn">
+                                                              {{ compareDisplayLabel(cmp.source1.label) }} — pendentes no SAP ({{
+                                                              cmp.diff.onlyInSource1.length
+                                                              }})
+                                                            </div>
+                                                            @if (cmp.diff.onlyInSource1.length) {
+                                                              <div class="table-wrap">
+                                                                <table class="data-table">
+                                                                  <thead>
+                                                                    <tr>
+                                                                      @for (col of cmp.source1.columns; track col) {
+                                                                        <th>{{ col }}</th>
+                                                                      }
+                                                                    </tr>
+                                                                  </thead>
+                                                                  <tbody>
+                                                                    @for (row of cmp.diff.onlyInSource1; track row) {
+                                                                      <tr>
+                                                                        @for (col of cmp.source1.columns; track col) {
+                                                                          <td>{{ row[col] }}</td>
+                                                                        }
+                                                                      </tr>
+                                                                    }
+                                                                  </tbody>
+                                                                </table>
+                                                              </div>
+                                                            } @else {
+                                                              <div class="compare-all-synced">Nenhum pendente.</div>
+                                                            }
+                                                          </div>
+                                                        }
+                                                        @if (showCompareMissingInSystemSection) {
+                                                          <div class="compare-source">
+                                                            <div class="compare-source__label compare-source__label--warn">
+                                                              {{ cmp.source2.label }} — sem correspondência no Agromobi ({{
+                                                              cmp.diff.onlyInSource2.length
+                                                              }})
+                                                            </div>
+                                                            @if (cmp.diff.onlyInSource2.length) {
+                                                              <div class="table-wrap">
+                                                                <table class="data-table">
+                                                                  <thead>
+                                                                    <tr>
+                                                                      @for (col of cmp.source2.columns; track col) {
+                                                                        <th>{{ col }}</th>
+                                                                      }
+                                                                    </tr>
+                                                                  </thead>
+                                                                  <tbody>
+                                                                    @for (row of cmp.diff.onlyInSource2; track row) {
+                                                                      <tr>
+                                                                        @for (col of cmp.source2.columns; track col) {
+                                                                          <td>{{ row[col] }}</td>
+                                                                        }
+                                                                      </tr>
+                                                                    }
+                                                                  </tbody>
+                                                                </table>
+                                                              </div>
+                                                            } @else {
+                                                              <div class="compare-all-synced">Nenhum pendente.</div>
+                                                            }
+                                                          </div>
+                                                        }
+                                                      </div>
+                                                    }
+                                                    @if (
+                                                      compareQuickFilter === 'all' &&
+                                                      !cmp.diff.onlyInSource1.length &&
+                                                      !cmp.diff.onlyInSource2.length &&
+                                                      !cmp.diff.differentCount
+                                                      ) {
+                                                      <div
+                                                        class="compare-all-synced"
+                                                        >
+                                                        Todos os {{ cmp.diff.equalCount }} registros estão sincronizados e iguais.
+                                                      </div>
+                                                    }
+                                                    @if (showCompareDifferencesSection && cmp.diff.withDifferences.length) {
+                                                      <div class="compare-section compare-diff-section">
+                                                        <div class="compare-diff-head">
+                                                          <div class="compare-source__label compare-source__label--diff">
+                                                            Registros com divergências de valores ({{ cmp.diff.differentCount }})
+                                                          </div>
+                                                          <div class="compare-diff-view-toggle">
+                                                            <button
+                                                              type="button"
+                                                              class="compare-filter-btn"
+                                                              [class.compare-filter-btn--active]="compareDiffViewMode === 'compact'"
+                                                              (click)="compareDiffViewMode = 'compact'"
+                                                              >
+                                                              Somente divergências
+                                                            </button>
+                                                            <button
+                                                              type="button"
+                                                              class="compare-filter-btn"
+                                                              [class.compare-filter-btn--active]="compareDiffViewMode === 'full'"
+                                                              (click)="compareDiffViewMode = 'full'"
+                                                              >
+                                                              Tabela completa
+                                                            </button>
+                                                          </div>
+                                                        </div>
+                                                        @if (compareDiffViewMode === 'compact') {
+                                                          <div
+                                                            class="table-wrap"
+                                                            >
+                                                            <app-result-table
+                                                              [columns]="compareCompactTableColumns(cmp)"
+                                                              [rows]="compareCompactTableRows(cmp)"
+                                                              [cellClassResolver]="compareCompactCellClass"
+                                                              emptyMessage="Sem divergências."
+                                                              searchPlaceholder="Pesquisar nas divergências..."
+                                                            ></app-result-table>
+                                                          </div>
+                                                        } @else {
+                                                          <div class="table-wrap">
+                                                            <app-result-table
+                                                              [columns]="compareFullTableColumns(cmp)"
+                                                              [columnLabels]="compareFullTableColumnLabels(cmp)"
+                                                              [headerGroups]="compareFullTableHeaderGroups(cmp)"
+                                                              [rows]="compareFullTableRows(cmp)"
+                                                              [cellClassResolver]="compareFullCellClass"
+                                                              emptyMessage="Sem divergências."
+                                                              searchPlaceholder="Pesquisar na tabela completa..."
+                                                            ></app-result-table>
+                                                          </div>
+                                                        }
+                                                      </div>
+                                                    }
+                                                  }
+                                                </div>
+                                              </section>
+                                            }
 
-        <ng-container *ngIf="cmp.diff">
-          <div
-            class="compare-section compare-sources"
-            *ngIf="
-              (showCompareMissingInSapSection && cmp.diff.onlyInSource1.length) ||
-              (showCompareMissingInSystemSection && cmp.diff.onlyInSource2.length)
-            "
-          >
-            <div class="compare-source" *ngIf="showCompareMissingInSapSection">
-              <div class="compare-source__label compare-source__label--warn">
-                {{ compareDisplayLabel(cmp.source1.label) }} — pendentes no SAP ({{
-                  cmp.diff.onlyInSource1.length
-                }})
-              </div>
-              <div class="table-wrap" *ngIf="cmp.diff.onlyInSource1.length; else diffEmpty1">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th *ngFor="let col of cmp.source1.columns">{{ col }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr *ngFor="let row of cmp.diff.onlyInSource1">
-                      <td *ngFor="let col of cmp.source1.columns">{{ row[col] }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <ng-template #diffEmpty1>
-                <div class="compare-all-synced">Nenhum pendente.</div>
-              </ng-template>
-            </div>
-            <div class="compare-source" *ngIf="showCompareMissingInSystemSection">
-              <div class="compare-source__label compare-source__label--warn">
-                {{ cmp.source2.label }} — sem correspondência no Agromobi ({{
-                  cmp.diff.onlyInSource2.length
-                }})
-              </div>
-              <div class="table-wrap" *ngIf="cmp.diff.onlyInSource2.length; else diffEmpty2">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th *ngFor="let col of cmp.source2.columns">{{ col }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr *ngFor="let row of cmp.diff.onlyInSource2">
-                      <td *ngFor="let col of cmp.source2.columns">{{ row[col] }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <ng-template #diffEmpty2>
-                <div class="compare-all-synced">Nenhum pendente.</div>
-              </ng-template>
-            </div>
-          </div>
-          <div
-            class="compare-all-synced"
-            *ngIf="
-              compareQuickFilter === 'all' &&
-              !cmp.diff.onlyInSource1.length &&
-              !cmp.diff.onlyInSource2.length &&
-              !cmp.diff.differentCount
-            "
-          >
-            Todos os {{ cmp.diff.equalCount }} registros estão sincronizados e iguais.
-          </div>
+                                            @if (statusMessage) {
+                                              <section class="card status-card" role="status">
+                                                <div class="status-line" [ngClass]="statusToneClass">
+                                                  <strong>{{ statusTitle }}</strong>
+                                                  <span>{{ statusMessage }}</span>
+                                                </div>
+                                              </section>
+                                            }
+                                          </main>
+                                        </div>
 
-          <ng-container *ngIf="showCompareDifferencesSection && cmp.diff.withDifferences.length">
-            <div class="compare-section compare-diff-section">
-              <div class="compare-diff-head">
-                <div class="compare-source__label compare-source__label--diff">
-                  Registros com divergências de valores ({{ cmp.diff.differentCount }})
-                </div>
-                <div class="compare-diff-view-toggle">
-                  <button
-                    type="button"
-                    class="compare-filter-btn"
-                    [class.compare-filter-btn--active]="compareDiffViewMode === 'compact'"
-                    (click)="compareDiffViewMode = 'compact'"
-                  >
-                    Somente divergências
-                  </button>
-                  <button
-                    type="button"
-                    class="compare-filter-btn"
-                    [class.compare-filter-btn--active]="compareDiffViewMode === 'full'"
-                    (click)="compareDiffViewMode = 'full'"
-                  >
-                    Tabela completa
-                  </button>
-                </div>
-              </div>
+                                        <app-reports-report-modal
+                                          [open]="reportModalOpen"
+                                          [mode]="reportModalMode"
+                                          [reportDraft]="reportDraft"
+                                          [reportDraftVariables]="reportDraftVariables"
+                                          [reportDraftError]="reportDraftError"
+                                          [validating]="validatingReportDraft"
+                                          [validationInputs]="reportValidationInputs"
+                                          [validationResult]="reportValidationResult"
+                                          [validationError]="reportValidationError"
+                                          [previewLoading]="loadingReportDraftPreview"
+                                          [previewError]="reportDraftPreviewError"
+                                          [previewColumns]="reportDraftPreviewColumns"
+                                          [previewRows]="reportDraftPreviewRows"
+                                          [folders]="folders"
+                                          [templates]="templates"
+                                          (close)="closeReportModal()"
+                                          (createFolder)="createFolderFromReportModal()"
+                                          (openTemplateManager)="openTemplateManager()"
+                                          (sqlChanged)="onDraftSqlChanged()"
+                                          (variablesDrop)="onDraftVariablesDrop($event)"
+                                          (validationInputChange)="onReportValidationInputChange($event)"
+                                          (executeTest)="executeReportDraftPreview()"
+                                          (saveAndTest)="saveAndTestReportFromModal()"
+                                          (save)="saveReportFromModal()"
+                                        ></app-reports-report-modal>
 
-              <div
-                class="table-wrap"
-                *ngIf="compareDiffViewMode === 'compact'; else fullDifferenceTable"
-              >
-                <app-result-table
-                  [columns]="compareCompactTableColumns(cmp)"
-                  [rows]="compareCompactTableRows(cmp)"
-                  [cellClassResolver]="compareCompactCellClass"
-                  emptyMessage="Sem divergências."
-                  searchPlaceholder="Pesquisar nas divergências..."
-                ></app-result-table>
-              </div>
+                                        <app-reports-folder-manager-modal
+                                          [open]="folderManagerOpen"
+                                          [folders]="folders"
+                                          [selectedFolderId]="selectedFolderId"
+                                          [selectedFolder]="selectedFolder"
+                                          [newFolderName]="newFolderName"
+                                          [renameFolderName]="renameFolderName"
+                                          (close)="closeFolderManager()"
+                                          (selectedFolderIdChange)="onFolderManagerSelectionChange($event)"
+                                          (newFolderNameChange)="newFolderName = $event"
+                                          (renameFolderNameChange)="renameFolderName = $event"
+                                          (createFolder)="createFolder()"
+                                          (renameSelectedFolder)="renameSelectedFolder()"
+                                          (archiveSelectedFolder)="archiveSelectedFolder()"
+                                          (unarchiveSelectedFolder)="unarchiveSelectedFolder()"
+                                        ></app-reports-folder-manager-modal>
 
-              <ng-template #fullDifferenceTable>
-                <div class="table-wrap">
-                  <app-result-table
-                    [columns]="compareFullTableColumns(cmp)"
-                    [columnLabels]="compareFullTableColumnLabels(cmp)"
-                    [headerGroups]="compareFullTableHeaderGroups(cmp)"
-                    [rows]="compareFullTableRows(cmp)"
-                    [cellClassResolver]="compareFullCellClass"
-                    emptyMessage="Sem divergências."
-                    searchPlaceholder="Pesquisar na tabela completa..."
-                  ></app-result-table>
-                </div>
-              </ng-template>
-            </div>
-          </ng-container>
-        </ng-container>
-      </div>
-    </section>
+                                        <app-reports-template-manager-modal
+                                          [open]="templateManagerOpen"
+                                          [templates]="templates"
+                                          [selectedTemplateId]="selectedTemplateId"
+                                          [templateDraft]="templateDraft"
+                                          [templateFileName]="templateFileName"
+                                          [loadingTemplate]="loadingTemplate"
+                                          [templateDraftError]="templateDraftError"
+                                          [templateDraftStatus]="templateDraftStatus"
+                                          [creatingTemplate]="creatingTemplate"
+                                          (close)="closeTemplateManager()"
+                                          (startNew)="startNewTemplate()"
+                                          (selectTemplate)="selectTemplate($event)"
+                                          (fileSelected)="onTemplateManagerFileSelected($event)"
+                                          (deleteTemplate)="deleteTemplateFromManager()"
+                                          (saveTemplate)="saveTemplateFromModal()"
+                                        ></app-reports-template-manager-modal>
 
-    <section class="card status-card" *ngIf="statusMessage" role="status">
-      <div class="status-line" [ngClass]="statusToneClass">
-        <strong>{{ statusTitle }}</strong>
-        <span>{{ statusMessage }}</span>
-      </div>
-    </section>
-  </main>
-</div>
-
-<app-reports-report-modal
-  [open]="reportModalOpen"
-  [mode]="reportModalMode"
-  [reportDraft]="reportDraft"
-  [reportDraftVariables]="reportDraftVariables"
-  [reportDraftError]="reportDraftError"
-  [validating]="validatingReportDraft"
-  [validationInputs]="reportValidationInputs"
-  [validationResult]="reportValidationResult"
-  [validationError]="reportValidationError"
-  [previewLoading]="loadingReportDraftPreview"
-  [previewError]="reportDraftPreviewError"
-  [previewColumns]="reportDraftPreviewColumns"
-  [previewRows]="reportDraftPreviewRows"
-  [folders]="folders"
-  [templates]="templates"
-  (close)="closeReportModal()"
-  (createFolder)="createFolderFromReportModal()"
-  (openTemplateManager)="openTemplateManager()"
-  (sqlChanged)="onDraftSqlChanged()"
-  (variablesDrop)="onDraftVariablesDrop($event)"
-  (validationInputChange)="onReportValidationInputChange($event)"
-  (executeTest)="executeReportDraftPreview()"
-  (saveAndTest)="saveAndTestReportFromModal()"
-  (save)="saveReportFromModal()"
-></app-reports-report-modal>
-
-<app-reports-folder-manager-modal
-  [open]="folderManagerOpen"
-  [folders]="folders"
-  [selectedFolderId]="selectedFolderId"
-  [selectedFolder]="selectedFolder"
-  [newFolderName]="newFolderName"
-  [renameFolderName]="renameFolderName"
-  (close)="closeFolderManager()"
-  (selectedFolderIdChange)="onFolderManagerSelectionChange($event)"
-  (newFolderNameChange)="newFolderName = $event"
-  (renameFolderNameChange)="renameFolderName = $event"
-  (createFolder)="createFolder()"
-  (renameSelectedFolder)="renameSelectedFolder()"
-  (archiveSelectedFolder)="archiveSelectedFolder()"
-  (unarchiveSelectedFolder)="unarchiveSelectedFolder()"
-></app-reports-folder-manager-modal>
-
-<app-reports-template-manager-modal
-  [open]="templateManagerOpen"
-  [templates]="templates"
-  [selectedTemplateId]="selectedTemplateId"
-  [templateDraft]="templateDraft"
-  [templateFileName]="templateFileName"
-  [loadingTemplate]="loadingTemplate"
-  [templateDraftError]="templateDraftError"
-  [templateDraftStatus]="templateDraftStatus"
-  [creatingTemplate]="creatingTemplate"
-  (close)="closeTemplateManager()"
-  (startNew)="startNewTemplate()"
-  (selectTemplate)="selectTemplate($event)"
-  (fileSelected)="onTemplateManagerFileSelected($event)"
-  (deleteTemplate)="deleteTemplateFromManager()"
-  (saveTemplate)="saveTemplateFromModal()"
-></app-reports-template-manager-modal>
-
-@defer (when versionsModalOpen) {
-  <app-reports-versions-modal
-    *ngIf="manageMode && canWriteReports"
-    [open]="versionsModalOpen"
-    [report]="selectedReport"
-    [paramInputs]="versionsParamInputs"
-    (close)="closeVersionsModal()"
-    (changed)="onReportVersionsChanged($event)"
-  ></app-reports-versions-modal>
-}
+                                        @defer (when versionsModalOpen) {
+                                        @if (manageMode && canWriteReports) {
+                                          <app-reports-versions-modal
+                                            [open]="versionsModalOpen"
+                                            [report]="selectedReport"
+                                            [paramInputs]="versionsParamInputs"
+                                            (close)="closeVersionsModal()"
+                                            (changed)="onReportVersionsChanged($event)"
+                                          ></app-reports-versions-modal>
+                                        }
+                                      }

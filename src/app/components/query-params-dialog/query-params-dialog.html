@@ -1,15 +1,20 @@
 <div class="wrap" (click)="$event.stopPropagation()">
   <h3>Parâmetros da consulta</h3>
 
-  <div *ngIf="!params.length" class="empty">Nenhuma variável foi encontrada na consulta.</div>
+  @if (!params.length) {
+    <div class="empty">Nenhuma variável foi encontrada na consulta.</div>
+  }
 
-  <div *ngIf="params.length" class="var-list">
-    <div *ngFor="let p of params" class="var-row">
-      <span class="var-name">:{{ p.name }}</span>
-
-      <input class="var-input" [(ngModel)]="p.value" placeholder="Valor" />
+  @if (params.length) {
+    <div class="var-list">
+      @for (p of params; track p) {
+        <div class="var-row">
+          <span class="var-name">:{{ p.name }}</span>
+          <input class="var-input" [(ngModel)]="p.value" placeholder="Valor" />
+        </div>
+      }
     </div>
-  </div>
+  }
 
   <div class="actions">
     <app-button type="button" tone="neutral" variant="outline" icon="close" (pressed)="onCancel()">

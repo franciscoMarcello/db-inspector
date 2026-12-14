@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -133,6 +133,7 @@ import {
     ResultTableComponent,
   ],
   templateUrl: './reports.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: [
     './reports.component.css',
     './reports.component.table.css',

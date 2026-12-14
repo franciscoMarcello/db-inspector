@@ -31,12 +31,12 @@ describe('ReportsMultiSelectComponent teclado (opt-in) e acessibilidade', () => 
     const emitted: string[] = [];
     cmp.selectedValueChange.subscribe((v) => emitted.push(v));
     cmp.onTriggerKeydown(key('ArrowDown'));
-    expect(cmp.open).toBeTrue();
+    expect(cmp.open).toBe(true);
     cmp.onTriggerKeydown(key('ArrowDown'));
     expect(cmp.highlightedIndex).toBe(1);
     cmp.onTriggerKeydown(key('Enter'));
     expect(emitted).toEqual(['@ontem']);
-    expect(cmp.open).toBeFalse();
+    expect(cmp.open).toBe(false);
   });
 
   it('Espaco seleciona o destaque e Escape fecha sem selecionar', () => {
@@ -47,7 +47,7 @@ describe('ReportsMultiSelectComponent teclado (opt-in) e acessibilidade', () => 
     expect(emitted).toEqual(['@hoje']);
     cmp.onTriggerKeydown(key('ArrowDown'));
     cmp.onTriggerKeydown(key('Escape'));
-    expect(cmp.open).toBeFalse();
+    expect(cmp.open).toBe(false);
     expect(emitted).toEqual(['@hoje']);
   });
 });
@@ -70,12 +70,12 @@ describe('ReportsMultiSelectComponent teclado padrao (sem keyboardSelect)', () =
     const emitted: string[][] = [];
     cmp.selectedValuesChange.subscribe((v) => emitted.push(v));
     cmp.onTriggerKeydown(key('ArrowDown'));
-    expect(cmp.open).toBeTrue();
+    expect(cmp.open).toBe(true);
     cmp.onTriggerKeydown(key('Enter'));
-    expect(cmp.open).toBeFalse();
+    expect(cmp.open).toBe(false);
     cmp.onTriggerKeydown(key('Enter'));
     cmp.onTriggerKeydown(key(' '));
-    expect(cmp.open).toBeFalse();
+    expect(cmp.open).toBe(false);
     expect(emitted).toEqual([]);
   });
 
@@ -84,7 +84,7 @@ describe('ReportsMultiSelectComponent teclado padrao (sem keyboardSelect)', () =
     cmp.selectedValuesChange.subscribe((v) => emitted.push(v));
     cmp.openPanel();
     const ev = key('Enter');
-    spyOn(ev, 'preventDefault');
+    vi.spyOn(ev, 'preventDefault').mockReturnValue(undefined);
     cmp.onSearchKeydown(ev);
     expect(emitted).toEqual([]);
     expect(ev.preventDefault).not.toHaveBeenCalled();
@@ -102,10 +102,10 @@ describe('ReportsMultiSelectComponent bloqueado (disabled/loading)', () => {
       const emitted: string[][] = [];
       cmp.selectedValuesChange.subscribe((v) => emitted.push(v));
       cmp.openPanel();
-      expect(cmp.open).toBeTrue();
+      expect(cmp.open).toBe(true);
       fixture.componentRef.setInput(flag, true);
       fixture.detectChanges();
-      expect(cmp.open).toBeFalse();
+      expect(cmp.open).toBe(false);
       cmp.toggleOption('a', true);
       cmp.selectAllFiltered();
       cmp.clearSelection();

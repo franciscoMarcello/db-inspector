@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Escopo rapido
-- Repo de app unica Angular 20 (`db-inspector-ui`), sem monorepo/packages internos.
+- Repo de app unica Angular 22 (`db-inspector-ui`), sem monorepo/packages internos.
 - Entrada real: `src/main.ts` (nao usa `app.config.ts` no bootstrap atual).
 - Rotas em `src/app/app.routes.ts` usam componentes standalone com `component:` direto (sem lazy loading hoje).
 

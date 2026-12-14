@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 
 import { TableListComponent } from './table-list';
 
@@ -10,9 +10,8 @@ describe('TableListComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TableListComponent],
-      providers: [provideHttpClient()],
-    })
-    .compileComponents();
+      providers: [provideHttpClient(withXhr())],
+    }).compileComponents();
 
     fixture = TestBed.createComponent(TableListComponent);
     component = fixture.componentInstance;

@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { DbInspectorService } from '../../services/db-inspector.service';
 import { TableListComponent } from '../table-list/table-list';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -10,8 +10,9 @@ const SCHEMA_STATE_KEY = 'dbi.schema.state.v1';
 @Component({
   selector: 'app-schema-list',
   standalone: true,
-  imports: [CommonModule, TableListComponent, MatProgressBarModule, AppButtonComponent],
+  imports: [TableListComponent, MatProgressBarModule, AppButtonComponent],
   templateUrl: './schema-list.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./schema-list.css'],
 })
 export class SchemaListComponent implements OnInit {

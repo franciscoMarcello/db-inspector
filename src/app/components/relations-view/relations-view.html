@@ -1,3 +1,7 @@
 <h6>Relações</h6>
-<p *ngIf="loading">Carregando relações...</p>
-<pre *ngIf="relations">{{ relations | json }}</pre>
+@if (loading) {
+  <p>Carregando relações...</p>
+}
+@if (relations) {
+  <pre>{{ relations | json }}</pre>
+}

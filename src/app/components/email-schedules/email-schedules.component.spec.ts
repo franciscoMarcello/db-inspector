@@ -26,25 +26,25 @@ const schedule = (canReadExecutions: boolean | undefined) =>
 describe('EmailSchedulesComponent historico', () => {
   it('mostra o historico somente quando o backend informa canReadExecutions true', () => {
     const c = create();
-    expect(c.canSeeHistory(schedule(true))).toBeTrue();
-    expect(c.canSeeHistory(schedule(false))).toBeFalse();
-    expect(c.canSeeHistory(schedule(undefined))).toBeFalse();
+    expect(c.canSeeHistory(schedule(true))).toBe(true);
+    expect(c.canSeeHistory(schedule(false))).toBe(false);
+    expect(c.canSeeHistory(schedule(undefined))).toBe(false);
   });
 });
 
 describe('EmailSchedulesComponent permissoes', () => {
   it('escrita exige EMAIL_SCHEDULE_WRITE ou admin', () => {
-    expect(create(['EMAIL_SCHEDULE_READ']).canWrite).toBeFalse();
+    expect(create(['EMAIL_SCHEDULE_READ']).canWrite).toBe(false);
     TestBed.resetTestingModule();
-    expect(create(['EMAIL_SCHEDULE_WRITE']).canWrite).toBeTrue();
+    expect(create(['EMAIL_SCHEDULE_WRITE']).canWrite).toBe(true);
     TestBed.resetTestingModule();
-    expect(create([], true).canWrite).toBeTrue();
+    expect(create([], true).canWrite).toBe(true);
   });
 
   it('teste de e-mail exige EMAIL_TEST ou admin', () => {
-    expect(create().canTest).toBeFalse();
+    expect(create().canTest).toBe(false);
     TestBed.resetTestingModule();
-    expect(create(['EMAIL_TEST']).canTest).toBeTrue();
+    expect(create(['EMAIL_TEST']).canTest).toBe(true);
   });
 });
 
@@ -56,7 +56,7 @@ describe('EmailSchedulesComponent status', () => {
   it('NONE vira "Sem gatilho", inativo (oferece Ativar) e nunca "Ativo"', () => {
     const c = create();
     const s = map(c, 'NONE');
-    expect(s.active).toBeFalse();
+    expect(s.active).toBe(false);
     expect(c.statusLabel(s)).toBe('Sem gatilho');
   });
 

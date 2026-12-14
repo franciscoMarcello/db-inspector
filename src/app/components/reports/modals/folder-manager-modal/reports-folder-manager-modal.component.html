@@ -18,80 +18,88 @@
             (ngModelChange)="newFolderNameChange.emit($event)"
             placeholder="Nome da pasta"
             (keydown.enter)="createFolder.emit()"
-          />
+            />
         </label>
         <app-button type="button" tone="primary" variant="solid" (pressed)="createFolder.emit()"
           >Criar pasta</app-button
-        >
-      </section>
-
-      <section class="folder-manager-card">
-        <h4 class="folder-manager-card__title">Gerenciar pasta existente</h4>
-        <label class="var-field">
-          <span>Pasta para gerenciar</span>
-          <app-reports-multi-select
-            [options]="folderOptions"
-            mode="single"
-            [selectedValue]="selectedFolderId || ''"
-            placeholder="Selecione uma pasta"
-            (selectedValueChange)="selectedFolderIdChange.emit($event)"
-          ></app-reports-multi-select>
-        </label>
-
-        <div class="folder-details-card" *ngIf="selectedFolder">
-          <div><strong>Pasta:</strong> {{ selectedFolder.name }}</div>
-          <div><strong>Status:</strong> {{ selectedFolderStatusLabel }}</div>
-          <div><strong>Criada em:</strong> {{ selectedFolderCreatedAtLabel }}</div>
-        </div>
-
-        <div class="actions" *ngIf="!renaming">
-          <app-button type="button" tone="neutral" variant="outline" (pressed)="startRename()" [disabled]="!selectedFolder">
-            Renomear
-          </app-button>
-          <app-button
-            type="button"
-            tone="neutral"
-            variant="outline"
-            *ngIf="selectedFolder && !selectedFolder.archived"
-            (pressed)="onArchiveClick()"
-            title="Pastas arquivadas não aparecem na listagem principal."
           >
-            Arquivar
-          </app-button>
-          <app-button
-            type="button"
-            tone="neutral"
-            variant="outline"
-            *ngIf="selectedFolder && selectedFolder.archived"
-            (pressed)="unarchiveSelectedFolder.emit()"
-          >
-            Desarquivar
-          </app-button>
-        </div>
+        </section>
 
-        <div class="folder-rename-box" *ngIf="renaming && selectedFolder">
+        <section class="folder-manager-card">
+          <h4 class="folder-manager-card__title">Gerenciar pasta existente</h4>
           <label class="var-field">
-            <span>Novo nome</span>
-            <input
-              class="ui-input"
-              type="text"
-              [ngModel]="renameFolderName"
-              [ngModelOptions]="{ standalone: true }"
-              (ngModelChange)="renameFolderNameChange.emit($event)"
-              placeholder="Novo nome da pasta"
-              (keydown.enter)="confirmRename()"
-            />
+            <span>Pasta para gerenciar</span>
+            <app-reports-multi-select
+              [options]="folderOptions"
+              mode="single"
+              [selectedValue]="selectedFolderId || ''"
+              placeholder="Selecione uma pasta"
+              (selectedValueChange)="selectedFolderIdChange.emit($event)"
+            ></app-reports-multi-select>
           </label>
-          <div class="actions">
-            <app-button type="button" tone="neutral" variant="outline" (pressed)="cancelRename()">
-              Cancelar
-            </app-button>
-            <app-button type="button" tone="primary" variant="solid" (pressed)="confirmRename()">
-              Confirmar
-            </app-button>
-          </div>
-        </div>
-      </section>
+
+          @if (selectedFolder) {
+            <div class="folder-details-card">
+              <div><strong>Pasta:</strong> {{ selectedFolder.name }}</div>
+              <div><strong>Status:</strong> {{ selectedFolderStatusLabel }}</div>
+              <div><strong>Criada em:</strong> {{ selectedFolderCreatedAtLabel }}</div>
+            </div>
+          }
+
+          @if (!renaming) {
+            <div class="actions">
+              <app-button type="button" tone="neutral" variant="outline" (pressed)="startRename()" [disabled]="!selectedFolder">
+                Renomear
+              </app-button>
+              @if (selectedFolder && !selectedFolder.archived) {
+                <app-button
+                  type="button"
+                  tone="neutral"
+                  variant="outline"
+                  (pressed)="onArchiveClick()"
+                  title="Pastas arquivadas não aparecem na listagem principal."
+                  >
+                  Arquivar
+                </app-button>
+              }
+              @if (selectedFolder && selectedFolder.archived) {
+                <app-button
+                  type="button"
+                  tone="neutral"
+                  variant="outline"
+                  (pressed)="unarchiveSelectedFolder.emit()"
+                  >
+                  Desarquivar
+                </app-button>
+              }
+            </div>
+          }
+
+          @if (renaming && selectedFolder) {
+            <div class="folder-rename-box">
+              <label class="var-field">
+                <span>Novo nome</span>
+                <input
+                  class="ui-input"
+                  type="text"
+                  [ngModel]="renameFolderName"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="renameFolderNameChange.emit($event)"
+                  placeholder="Novo nome da pasta"
+                  (keydown.enter)="confirmRename()"
+                  />
+              </label>
+              <div class="actions">
+                <app-button type="button" tone="neutral" variant="outline" (pressed)="cancelRename()">
+                  Cancelar
+                </app-button>
+                <app-button type="button" tone="primary" variant="solid" (pressed)="confirmRename()">
+                  Confirmar
+                </app-button>
+              </div>
+            </div>
+          }
+        </section>
+      </div>
     </div>
-  </div>
-</dialog>
+  </dialog>

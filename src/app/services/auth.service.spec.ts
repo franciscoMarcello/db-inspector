@@ -1,5 +1,6 @@
-import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import type { Mock } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvStorageService } from './env-storage.service';
@@ -31,28 +32,40 @@ class FakeKeycloak {
   onTokenExpired: (() => void) | undefined = undefined;
   authenticated = false;
 
-  init = jasmine.createSpy('init').and.callFake(async () => {
-    if (this.authenticated) this.token = fakeJwt(300);
-    return this.authenticated;
-  });
-  login = jasmine.createSpy('login').and.resolveTo();
-  logout = jasmine.createSpy('logout').and.resolveTo();
-  updateToken = jasmine.createSpy('updateToken').and.callFake(async () => {
-    this.token = fakeJwt(600);
-    return true;
-  });
+  init = vi
+    .fn()
+    .mockName('init')
+    .mockImplementation(async () => {
+      if (this.authenticated) this.token = fakeJwt(300);
+      return this.authenticated;
+    });
+  login = vi.fn().mockName('login').mockResolvedValue(undefined);
+  logout = vi.fn().mockName('logout').mockResolvedValue(undefined);
+  updateToken = vi
+    .fn()
+    .mockName('updateToken')
+    .mockImplementation(async () => {
+      this.token = fakeJwt(600);
+      return true;
+    });
 }
 
 describe('AuthService com Keycloak', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ advanceTimeDelta: 1, shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let service: AuthService;
   let http: HttpTestingController;
   let keycloak: FakeKeycloak;
-  let factory: jasmine.Spy;
+  let factory: Mock;
 
   function configureModule() {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: '/api/db' }) } },
@@ -73,13 +86,18 @@ describe('AuthService com Keycloak', () => {
       'auth.sso',
     ].forEach((key) => localStorage.removeItem(key));
     keycloak = new FakeKeycloak();
-    factory = jasmine.createSpy('factory').and.returnValue(keycloak as unknown as KeycloakClient);
+    factory = vi
+      .fn()
+      .mockName('factory')
+      .mockReturnValue(keycloak as unknown as KeycloakClient);
     configureModule();
   });
 
   afterEach(() => http.verify());
 
-  function initializeWith(config: AuthConfig | 'erro'): { finished: () => boolean } {
+  async function initializeWith(config: AuthConfig | 'erro'): Promise<{
+    finished: () => boolean;
+  }> {
     let finished = false;
     service.initialize().then(() => (finished = true));
     const request = http.expectOne('/api/auth/config');
@@ -88,160 +106,160 @@ describe('AuthService com Keycloak', () => {
     } else {
       request.flush(config);
     }
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     return { finished: () => finished };
   }
 
-  function answerMeAndCatalog() {
+  async function answerMeAndCatalog() {
     http.expectOne('/api/auth/me').flush(USER);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     http.expectOne('/api/admin/permissions/catalog').flush([]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
   }
 
-  it('sem Keycloak no backend fica so no login local', fakeAsync(() => {
-    const init = initializeWith({ localLoginEnabled: true, keycloak: null });
+  it('sem Keycloak no backend fica so no login local', async () => {
+    const init = await initializeWith({ localLoginEnabled: true, keycloak: null });
 
-    expect(init.finished()).toBeTrue();
-    expect(service.ssoEnabled()).toBeFalse();
-    expect(service.localLoginEnabled()).toBeTrue();
+    expect(init.finished()).toBe(true);
+    expect(service.ssoEnabled()).toBe(false);
+    expect(service.localLoginEnabled()).toBe(true);
     expect(factory).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('backend fora do ar cai para o login local', fakeAsync(() => {
-    const init = initializeWith('erro');
+  it('backend fora do ar cai para o login local', async () => {
+    const init = await initializeWith('erro');
 
-    expect(init.finished()).toBeTrue();
-    expect(service.ssoEnabled()).toBeFalse();
-    expect(service.localLoginEnabled()).toBeTrue();
-    expect(service.configError()).toBeTrue();
-  }));
+    expect(init.finished()).toBe(true);
+    expect(service.ssoEnabled()).toBe(false);
+    expect(service.localLoginEnabled()).toBe(true);
+    expect(service.configError()).toBe(true);
+  });
 
-  it('sessao SSO aberta entra direto com o token do Keycloak e o usuario carregado', fakeAsync(() => {
+  it('sessao SSO aberta entra direto com o token do Keycloak e o usuario carregado', async () => {
     keycloak.authenticated = true;
-    const init = initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
+    const init = await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
 
-    expect(init.finished()).toBeTrue();
+    expect(init.finished()).toBe(true);
     expect(keycloak.init).toHaveBeenCalledWith(
-      jasmine.objectContaining({ onLoad: 'check-sso', pkceMethod: 'S256' }),
+      expect.objectContaining({ onLoad: 'check-sso', pkceMethod: 'S256' }),
     );
     expect(service.getAccessToken()).toBe(keycloak.token ?? null);
     expect(service.getRefreshToken()).toBeNull();
-    expect(service.isAuthenticated()).toBeTrue();
-    expect(service.canRefresh()).toBeTrue();
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.canRefresh()).toBe(true);
     expect(service.user()?.email).toBe(USER.email);
-  }));
+  });
 
-  it('login recusado pelo backend mostra o motivo e nao deixa sessao', fakeAsync(() => {
+  it('login recusado pelo backend mostra o motivo e nao deixa sessao', async () => {
     keycloak.authenticated = true;
-    const init = initializeWith(SSO_CONFIG);
+    const init = await initializeWith(SSO_CONFIG);
     http
       .expectOne('/api/auth/me')
       .flush(
         { status: 403, message: 'O Keycloak nao confirmou o e-mail desta conta' },
         { status: 403, statusText: 'Forbidden' },
       );
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(init.finished()).toBeTrue();
+    expect(init.finished()).toBe(true);
     expect(service.ssoError()).toContain('nao confirmou o e-mail');
-    expect(service.hasSession()).toBeFalse();
+    expect(service.hasSession()).toBe(false);
     expect(service.getAccessToken()).toBeNull();
-  }));
+  });
 
-  it('sem login local e sem sessao SSO descarta a sessao local guardada', fakeAsync(() => {
+  it('sem login local e sem sessao SSO descarta a sessao local guardada', async () => {
     localStorage.setItem('auth.access_token', fakeJwt(300));
     localStorage.setItem('auth.user', JSON.stringify(USER));
     TestBed.resetTestingModule();
     configureModule();
     expect(service.getAccessToken()).not.toBeNull();
 
-    initializeWith(SSO_CONFIG);
+    await initializeWith(SSO_CONFIG);
 
     expect(service.getAccessToken()).toBeNull();
-    expect(service.hasSession()).toBeFalse();
-  }));
+    expect(service.hasSession()).toBe(false);
+  });
 
-  it('renovar a sessao SSO usa o keycloak-js e nao o refresh local', fakeAsync(() => {
+  it('renovar a sessao SSO usa o keycloak-js e nao o refresh local', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
     const before = service.getAccessToken();
 
     service.refreshAccessToken().subscribe();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(keycloak.updateToken).toHaveBeenCalled();
     expect(service.getAccessToken()).not.toBe(before);
     http.expectNone('/api/auth/refresh');
-  }));
+  });
 
-  it('sair da sessao SSO encerra a sessao no Keycloak', fakeAsync(() => {
+  it('sair da sessao SSO encerra a sessao no Keycloak', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
 
     service.logout().subscribe();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(keycloak.logout).toHaveBeenCalledWith({
       redirectUri: `${window.location.origin}/login`,
     });
-    expect(service.hasSession()).toBeFalse();
+    expect(service.hasSession()).toBe(false);
     http.expectNone('/api/auth/logout');
-  }));
+  });
 
-  it('entrar com SSO volta para a tela de login, que leva ao destino', fakeAsync(() => {
-    initializeWith(SSO_CONFIG);
+  it('entrar com SSO volta para a tela de login, que leva ao destino', async () => {
+    await initializeWith(SSO_CONFIG);
 
     service.loginWithSso();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/login` });
-  }));
-  it('conta recusada pelo backend consegue sair do Keycloak para trocar de conta', fakeAsync(() => {
+  });
+  it('conta recusada pelo backend consegue sair do Keycloak para trocar de conta', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
+    await initializeWith(SSO_CONFIG);
     http
       .expectOne('/api/auth/me')
       .flush({ message: 'Usuario desativado' }, { status: 403, statusText: 'Forbidden' });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     service.logout().subscribe();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(keycloak.logout).toHaveBeenCalled();
-  }));
+  });
 
-  it('check-sso sem resposta nao trava a abertura da aplicacao', fakeAsync(() => {
-    keycloak.init.and.returnValue(new Promise<boolean>(() => undefined));
-    const init = initializeWith(SSO_CONFIG);
-    expect(init.finished()).toBeFalse();
+  it('check-sso sem resposta nao trava a abertura da aplicacao', async () => {
+    keycloak.init.mockReturnValue(new Promise<boolean>(() => undefined));
+    const init = await initializeWith(SSO_CONFIG);
+    expect(init.finished()).toBe(false);
 
-    tick(10000);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(10000);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(init.finished()).toBeTrue();
+    expect(init.finished()).toBe(true);
     expect(service.ssoError()).toContain('Keycloak');
-    expect(service.hasSession()).toBeFalse();
-  }));
+    expect(service.hasSession()).toBe(false);
+  });
 
-  it('na sessao SSO o /me e a unica fonte de perfis, mesmo vazia', fakeAsync(() => {
+  it('na sessao SSO o /me e a unica fonte de perfis, mesmo vazia', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
+    await initializeWith(SSO_CONFIG);
     http.expectOne('/api/auth/me').flush({ ...USER, roles: [], permissions: [] });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     http.expectOne('/api/admin/permissions/catalog').flush([]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(service.isAdmin()).toBeFalse();
+    expect(service.isAdmin()).toBe(false);
     expect(service.permissions()).toEqual([]);
-  }));
+  });
 
-  it('outra aba que recebe a sessao SSO renova pelo Keycloak', fakeAsync(() => {
-    initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
-    expect(service.canRefresh()).toBeFalse();
+  it('outra aba que recebe a sessao SSO renova pelo Keycloak', async () => {
+    await initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
+    expect(service.canRefresh()).toBe(false);
 
     localStorage.setItem('auth.access_token', fakeJwt(300));
     localStorage.setItem('auth.user', JSON.stringify({ ...USER, roles: [] }));
@@ -250,38 +268,38 @@ describe('AuthService com Keycloak', () => {
       new StorageEvent('storage', { key: 'auth.sso', storageArea: localStorage }),
     );
 
-    expect(service.canRefresh()).toBeTrue();
+    expect(service.canRefresh()).toBe(true);
     expect(service.getRefreshToken()).toBeNull();
-    expect(service.isAdmin()).toBeFalse();
-  }));
+    expect(service.isAdmin()).toBe(false);
+  });
 
-  it('renovacao automatica que falha encerra a sessao e volta ao login', fakeAsync(() => {
+  it('renovacao automatica que falha encerra a sessao e volta ao login', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    keycloak.updateToken.and.rejectWith(new Error('sessao encerrada'));
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    keycloak.updateToken.mockRejectedValue(new Error('sessao encerrada'));
 
     keycloak.onTokenExpired?.();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(service.hasSession()).toBeFalse();
+    expect(service.hasSession()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/login']);
-  }));
+  });
 
-  it('renovacao automatica recarrega os perfis do backend', fakeAsync(() => {
+  it('renovacao automatica recarrega os perfis do backend', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
 
     keycloak.onTokenExpired?.();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     http.expectOne('/api/auth/me').flush({ ...USER, permissions: ['REPORT_READ', 'REPORT_RUN'] });
 
-    expect(service.hasPermission('REPORT_RUN')).toBeTrue();
-  }));
-  it('aba sem sessao no Keycloak renova com o token que a outra aba gravou', fakeAsync(() => {
-    initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
+    expect(service.hasPermission('REPORT_RUN')).toBe(true);
+  });
+  it('aba sem sessao no Keycloak renova com o token que a outra aba gravou', async () => {
+    await initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
     localStorage.setItem('auth.access_token', fakeJwt(20));
     localStorage.setItem('auth.user', JSON.stringify(USER));
     localStorage.setItem('auth.sso', '1');
@@ -293,30 +311,30 @@ describe('AuthService com Keycloak', () => {
     localStorage.setItem('auth.access_token', renewed);
     let failed = false;
     service.refreshAccessToken().subscribe({ error: () => (failed = true) });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(failed).toBeFalse();
+    expect(failed).toBe(false);
     expect(service.getAccessToken()).toBe(renewed);
     expect(keycloak.updateToken).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('depois de uma recusa o keycloak-js nao volta a gravar token', fakeAsync(() => {
+  it('depois de uma recusa o keycloak-js nao volta a gravar token', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
+    await initializeWith(SSO_CONFIG);
     http
       .expectOne('/api/auth/me')
       .flush({ message: 'Usuario desativado' }, { status: 403, statusText: 'Forbidden' });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     keycloak.onTokenExpired?.();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(keycloak.updateToken).not.toHaveBeenCalled();
     expect(service.getAccessToken()).toBeNull();
-  }));
+  });
 
-  it('logout de sessao local revoga o refresh token mesmo com o Keycloak logado', fakeAsync(() => {
-    initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
+  it('logout de sessao local revoga o refresh token mesmo com o Keycloak logado', async () => {
+    await initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
     service.login('ana@rovema.com.br', 'Senha-123!').subscribe();
     http.expectOne('/api/auth/login').flush({
       tokenType: 'Bearer',
@@ -332,36 +350,36 @@ describe('AuthService com Keycloak', () => {
     const request = http.expectOne('/api/auth/logout');
     expect(request.request.body).toEqual({ refreshToken: 'refresh-local' });
     request.flush(null);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(keycloak.logout).toHaveBeenCalled();
-    expect(service.hasSession()).toBeFalse();
-  }));
+    expect(service.hasSession()).toBe(false);
+  });
 
-  it('sem resposta do /config uma sessao SSO guardada e descartada', fakeAsync(() => {
+  it('sem resposta do /config uma sessao SSO guardada e descartada', async () => {
     localStorage.setItem('auth.access_token', fakeJwt(300));
     localStorage.setItem('auth.user', JSON.stringify(USER));
     localStorage.setItem('auth.sso', '1');
     TestBed.resetTestingModule();
     configureModule();
-    expect(service.canRefresh()).toBeTrue();
+    expect(service.canRefresh()).toBe(true);
 
-    initializeWith('erro');
+    await initializeWith('erro');
 
-    expect(service.hasSession()).toBeFalse();
-    expect(service.configError()).toBeTrue();
-  }));
-  it('renovacao do Keycloak que termina depois de um login local nao o sobrescreve', fakeAsync(() => {
+    expect(service.hasSession()).toBe(false);
+    expect(service.configError()).toBe(true);
+  });
+  it('renovacao do Keycloak que termina depois de um login local nao o sobrescreve', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
     let finishRenewal: (value: boolean) => void = () => undefined;
-    keycloak.updateToken.and.returnValue(
+    keycloak.updateToken.mockReturnValue(
       new Promise<boolean>((resolve) => (finishRenewal = resolve)),
     );
 
     keycloak.onTokenExpired?.();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     const localToken = fakeJwt(300);
     localStorage.setItem('auth.access_token', localToken);
     localStorage.setItem('auth.refresh_token', 'refresh-local');
@@ -371,15 +389,15 @@ describe('AuthService com Keycloak', () => {
     );
     keycloak.token = fakeJwt(600);
     finishRenewal(true);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(service.getAccessToken()).toBe(localToken);
     expect(service.getRefreshToken()).toBe('refresh-local');
     http.expectNone('/api/auth/me');
-  }));
+  });
 
-  it('aba sem sessao no Keycloak segue com o token gravado enquanto ele nao vence', fakeAsync(() => {
-    initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
+  it('aba sem sessao no Keycloak segue com o token gravado enquanto ele nao vence', async () => {
+    await initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
     const almostExpired = fakeJwt(20);
     localStorage.setItem('auth.access_token', almostExpired);
     localStorage.setItem('auth.user', JSON.stringify(USER));
@@ -390,13 +408,13 @@ describe('AuthService com Keycloak', () => {
 
     let failed = false;
     service.refreshAccessToken().subscribe({ error: () => (failed = true) });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(failed).toBeFalse();
+    expect(failed).toBe(false);
     expect(service.getAccessToken()).toBe(almostExpired);
-  }));
+  });
 
-  it('trocar de sessao local para SSO nao publica o usuario anterior com o token novo', fakeAsync(() => {
+  it('trocar de sessao local para SSO nao publica o usuario anterior com o token novo', async () => {
     localStorage.setItem('auth.access_token', fakeJwt(300));
     localStorage.setItem('auth.refresh_token', 'refresh-local');
     localStorage.setItem('auth.user', JSON.stringify({ ...USER, email: 'local@rovema.com.br' }));
@@ -404,22 +422,22 @@ describe('AuthService com Keycloak', () => {
     configureModule();
     keycloak.authenticated = true;
 
-    initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
+    await initializeWith({ localLoginEnabled: true, keycloak: SSO_CONFIG.keycloak });
 
     expect(localStorage.getItem('auth.sso')).toBe('1');
     expect(localStorage.getItem('auth.user')).toBeNull();
     expect(service.user()).toBeNull();
-    answerMeAndCatalog();
+    await answerMeAndCatalog();
     expect(service.user()?.email).toBe(USER.email);
-  }));
-  it('resposta atrasada do /me nao mexe numa sessao local que chegou depois', fakeAsync(() => {
+  });
+  it('resposta atrasada do /me nao mexe numa sessao local que chegou depois', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     keycloak.onTokenExpired?.();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     const pendingMe = http.expectOne('/api/auth/me');
     const localUser = { ...USER, email: 'local@rovema.com.br' };
     localStorage.setItem('auth.access_token', fakeJwt(300));
@@ -430,15 +448,15 @@ describe('AuthService com Keycloak', () => {
       new StorageEvent('storage', { key: 'auth.sso', storageArea: localStorage }),
     );
     pendingMe.flush({ message: 'Usuario desativado' }, { status: 403, statusText: 'Forbidden' });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(service.user()?.email).toBe(localUser.email);
     expect(service.getRefreshToken()).toBe('refresh-local');
     expect(navigate).not.toHaveBeenCalled();
-  }));
-  it('/me inicial que volta depois de um login local em outra aba nao mexe nele', fakeAsync(() => {
+  });
+  it('/me inicial que volta depois de um login local em outra aba nao mexe nele', async () => {
     keycloak.authenticated = true;
-    const init = initializeWith(SSO_CONFIG);
+    const init = await initializeWith(SSO_CONFIG);
     const pendingMe = http.expectOne('/api/auth/me');
     const localUser = { ...USER, email: 'local@rovema.com.br' };
     localStorage.setItem('auth.access_token', fakeJwt(300));
@@ -450,31 +468,31 @@ describe('AuthService com Keycloak', () => {
     );
 
     pendingMe.flush({ message: 'Usuario desativado' }, { status: 403, statusText: 'Forbidden' });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(init.finished()).toBeTrue();
+    expect(init.finished()).toBe(true);
     expect(service.user()?.email).toBe(localUser.email);
     expect(service.getRefreshToken()).toBe('refresh-local');
     expect(service.ssoError()).toBe('');
-  }));
-  it('conta recusada na renovacao volta ao login com o motivo', fakeAsync(() => {
+  });
+  it('conta recusada na renovacao volta ao login com o motivo', async () => {
     keycloak.authenticated = true;
-    initializeWith(SSO_CONFIG);
-    answerMeAndCatalog();
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await initializeWith(SSO_CONFIG);
+    await answerMeAndCatalog();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     keycloak.onTokenExpired?.();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     http
       .expectOne('/api/auth/me')
       .flush(
         { message: 'Usuario desativado no agroreports' },
         { status: 403, statusText: 'Forbidden' },
       );
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(service.ssoError()).toBe('Usuario desativado no agroreports');
-    expect(service.hasSession()).toBeFalse();
+    expect(service.hasSession()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/login']);
-  }));
+  });
 });

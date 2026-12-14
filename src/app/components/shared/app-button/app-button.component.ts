@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, HostBinding, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostBinding, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 export type AppButtonTone = 'primary' | 'neutral' | 'danger';
@@ -11,6 +11,7 @@ export type AppButtonSize = 'md' | 'sm';
   standalone: true,
   imports: [CommonModule, MatIconModule],
   templateUrl: './app-button.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app-button.component.css'],
 })
 export class AppButtonComponent {

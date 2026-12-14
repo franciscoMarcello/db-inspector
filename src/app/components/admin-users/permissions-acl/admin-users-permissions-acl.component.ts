@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, HostListener, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, OnInit, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin, of } from 'rxjs';
 import { AppButtonComponent } from '../../shared/app-button/app-button.component';
@@ -46,6 +46,7 @@ type PermissionGroup = {
   standalone: true,
   imports: [CommonModule, FormsModule, AppButtonComponent, ReportsMultiSelectComponent],
   templateUrl: './admin-users-permissions-acl.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./admin-users-permissions-acl.component.css'],
 })
 export class AdminUsersPermissionsAclComponent implements OnInit {

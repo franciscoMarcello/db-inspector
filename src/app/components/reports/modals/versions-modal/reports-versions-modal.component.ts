@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -230,6 +231,7 @@ function downloadBlob(blob: Blob, fileName: string): void {
   standalone: true,
   imports: [NgClass, FormsModule, AppButtonComponent, ResultTableComponent, DiffEditorComponent],
   templateUrl: './reports-versions-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: [
     './reports-versions-modal.component.css',
     '../../reports-page/reports.component.css',

@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,8 +11,9 @@ import { MultiSelectOption, ReportsMultiSelectComponent } from '../../controls/m
 @Component({
   selector: 'app-reports-report-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, DragDropModule, MatIconModule, AppButtonComponent, ReportsMultiSelectComponent],
+  imports: [FormsModule, DragDropModule, MatIconModule, AppButtonComponent, ReportsMultiSelectComponent],
   templateUrl: './reports-report-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: [
     './reports-report-modal.component.css',
     '../../reports-page/reports.component.css',

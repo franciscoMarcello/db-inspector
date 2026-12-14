@@ -38,9 +38,10 @@ This will compile your project and store the build artifacts in the `dist/` dire
 
 ## Running unit tests
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+Requires Node.js `>=22.22.3` (or `>=24.15`, or `>=26`), as demanded by Angular 22. The unit tests run with the [Vitest](https://vitest.dev) test runner in a real browser, so install Chromium once before the first run:
 
 ```bash
+npx playwright install chromium
 ng test
 ```
 

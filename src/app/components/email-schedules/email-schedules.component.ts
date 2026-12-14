@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -80,6 +80,7 @@ type EmailSchedule = {
     ReportsMultiSelectComponent,
   ],
   templateUrl: './email-schedules.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./email-schedules.component.css'],
 })
 export class EmailSchedulesComponent implements OnInit {

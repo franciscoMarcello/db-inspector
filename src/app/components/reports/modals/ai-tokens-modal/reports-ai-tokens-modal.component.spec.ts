@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
@@ -11,7 +12,7 @@ import {
 } from './reports-ai-tokens-modal.component';
 
 const DAY = 24 * 60 * 60 * 1000;
-const NOW = 1_800_000_000_000;
+const NOW = 1800000000000;
 
 function token(overrides: Partial<AiToken> = {}): AiToken {
   return {
@@ -111,7 +112,7 @@ describe('reports-ai-tokens-modal helpers', () => {
 describe('ReportsAiTokensModalComponent', () => {
   let fixture: ComponentFixture<ReportsAiTokensModalComponent>;
   let component: ReportsAiTokensModalComponent;
-  let service: jasmine.SpyObj<ReportService>;
+  let service: MockedObject<ReportService>;
   const created: AiTokenCreated = {
     id: 't9',
     name: 'agente novo',
@@ -134,15 +135,15 @@ describe('ReportsAiTokensModalComponent', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<ReportService>('ReportService', [
-      'listAiTokens',
-      'createAiToken',
-      'revokeAiToken',
-      'apiBaseUrl',
-    ]);
-    service.listAiTokens.and.returnValue(of([token()]));
-    service.createAiToken.and.returnValue(of(created));
-    service.apiBaseUrl.and.returnValue('https://bi.empresa.com.br/api/db');
+    service = {
+      listAiTokens: vi.fn().mockName('ReportService.listAiTokens'),
+      createAiToken: vi.fn().mockName('ReportService.createAiToken'),
+      revokeAiToken: vi.fn().mockName('ReportService.revokeAiToken'),
+      apiBaseUrl: vi.fn().mockName('ReportService.apiBaseUrl'),
+    } as unknown as MockedObject<ReportService>;
+    service.listAiTokens.mockReturnValue(of([token()]));
+    service.createAiToken.mockReturnValue(of(created));
+    service.apiBaseUrl.mockReturnValue('https://bi.empresa.com.br/api/db');
 
     await TestBed.configureTestingModule({
       imports: [ReportsAiTokensModalComponent],
@@ -171,7 +172,7 @@ describe('ReportsAiTokensModalComponent', () => {
   });
 
   it('exibe o token uma unica vez, com os comandos preenchidos, e limpa ao fechar', () => {
-    const closed = jasmine.createSpy('close');
+    const closed = vi.fn().mockName('close');
     component.close.subscribe(closed);
     open();
     component.name.set('agente novo');
@@ -180,7 +181,9 @@ describe('ReportsAiTokensModalComponent', () => {
     component.createToken();
     fixture.detectChanges();
 
-    expect(service.createAiToken).toHaveBeenCalledOnceWith({
+    expect(service.createAiToken).toHaveBeenCalledTimes(1);
+
+    expect(service.createAiToken).toHaveBeenCalledWith({
       name: 'agente novo',
       validityDays: 15,
     });
@@ -221,11 +224,11 @@ describe('ReportsAiTokensModalComponent', () => {
 
   it('descarta a resposta da criacao quando o modal fecha antes dela chegar', () => {
     const pending = new Subject<AiTokenCreated>();
-    service.createAiToken.and.returnValue(pending.asObservable());
+    service.createAiToken.mockReturnValue(pending.asObservable());
     open();
     component.name.set('agente novo');
     component.createToken();
-    expect(component.creating()).toBeTrue();
+    expect(component.creating()).toBe(true);
 
     component.closeModal();
     pending.next(created);
@@ -233,7 +236,7 @@ describe('ReportsAiTokensModalComponent', () => {
     fixture.detectChanges();
 
     expect(component.created()).toBeNull();
-    expect(component.creating()).toBeFalse();
+    expect(component.creating()).toBe(false);
     expect(html()).not.toContain(created.token);
   });
 
@@ -252,11 +255,10 @@ describe('ReportsAiTokensModalComponent', () => {
   });
 
   it('revoga com confirmacao e trata token ja revogado (409)', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.revokeAiToken.and.returnValues(
-      of(undefined),
-      throwError(() => new HttpErrorResponse({ status: 409 })),
-    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.revokeAiToken
+      .mockReturnValueOnce(of(undefined))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
     open();
 
     component.revoke(token());
@@ -270,7 +272,7 @@ describe('ReportsAiTokensModalComponent', () => {
   });
 
   it('nao revoga quando a confirmacao e cancelada', () => {
-    spyOn(window, 'confirm').and.returnValue(false);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
     open();
     component.revoke(token());
     expect(service.revokeAiToken).not.toHaveBeenCalled();

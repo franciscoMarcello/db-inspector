@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReportService } from '../../../../services/report.service';
 import { AppButtonComponent } from '../../../shared/app-button/app-button.component';
@@ -9,6 +9,7 @@ import { resolveAiErrorMessage } from '../../core/reports.component.ai-utils';
   standalone: true,
   imports: [AppButtonComponent],
   templateUrl: './reports-ai-manual-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../../reports-page/reports.component.modals.css'],
 })
 export class ReportsAiManualModalComponent {

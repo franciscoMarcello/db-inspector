@@ -6,13 +6,13 @@ DB Inspector UI é o frontend do portal de BI interno. Permite explorar metadado
 
 ## Stack
 
-- Angular 20 (standalone components, signals)
-- Angular Material 20 + CDK
+- Angular 22 (standalone components, signals)
+- Angular Material 22 + CDK
 - Tailwind CSS 4
 - Monaco Editor (editor SQL)
 - RxJS 7
-- Karma + Jasmine (testes)
-- Angular CLI 20 + esbuild
+- Vitest (testes, modo browser com Chromium via Playwright)
+- Angular CLI 22 + esbuild
 - Prettier (printWidth 100, singleQuote)
 
 ## Regras gerais
@@ -37,7 +37,7 @@ DB Inspector UI é o frontend do portal de BI interno. Permite explorar metadado
 
 ## Angular Material + Tailwind
 
-- Angular Material 20 para componentes de UI (tabelas, dialogs, forms, menus, snackbars).
+- Angular Material 22 para componentes de UI (tabelas, dialogs, forms, menus, snackbars).
 - Tailwind CSS 4 para layout, espacamento, responsividade e ajustes visuais.
 - Nao recrie componentes que o Material ja oferece. Use `mat-table`, `mat-dialog`, `mat-form-field`, etc.
 - Nao crie CSS customizado quando Tailwind resolve. Evite `@apply` salvo em estilos globais.
@@ -111,7 +111,7 @@ DB Inspector UI é o frontend do portal de BI interno. Permite explorar metadado
 
 - Todo componente novo precisa de teste unitario (.spec.ts).
 - Todo service novo precisa de teste unitario.
-- Use Karma + Jasmine (padrao do projeto).
+- Use Vitest (padrao do projeto; globals `describe`, `it`, `expect`, `vi`).
 - Testes de guards de permissao sao criticos — cubra cenarios de acesso negado.
 - Rode os testes antes de finalizar: `ng test --watch=false`.
 

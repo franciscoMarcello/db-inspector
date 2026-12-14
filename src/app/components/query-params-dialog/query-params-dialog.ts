@@ -1,6 +1,6 @@
 // query-params-dialog.component.ts
-import { Component, Inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { AppButtonComponent } from '../shared/app-button/app-button.component';
@@ -13,8 +13,9 @@ export interface QueryParam {
 @Component({
   selector: 'app-query-params-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, AppButtonComponent],
+  imports: [FormsModule, MatDialogModule, AppButtonComponent],
   templateUrl: './query-params-dialog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./query-params-dialog.css'],
 })
 export class QueryParamsDialog {

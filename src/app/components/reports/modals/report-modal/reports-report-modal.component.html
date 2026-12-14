@@ -20,7 +20,7 @@
               [(ngModel)]="reportDraft.name"
               [ngModelOptions]="{ standalone: true }"
               placeholder="Nome do relatório"
-            />
+              />
           </label>
 
           <label class="var-field">
@@ -47,7 +47,7 @@
               [(ngModel)]="reportDraft.description"
               [ngModelOptions]="{ standalone: true }"
               placeholder="Descrição (opcional)"
-            />
+              />
           </label>
         </div>
       </section>
@@ -64,47 +64,45 @@
             (click)="togglePdfTemplateGuide()"
             [attr.aria-expanded]="showPdfTemplateGuide"
             title="Guia de template PDF"
-          >
+            >
             i
           </button>
         </div>
 
-        <aside class="comparison-sql-guide pdf-template-guide" *ngIf="showPdfTemplateGuide">
-          <div class="comparison-sql-guide__head">
-            <div>
-              <strong>Guia para criar Template PDF</strong>
-              <p>Use template PDF quando o relatório precisa sair em formato fixo, com cabeçalho, totais, agrupamentos ou layout de impressão.</p>
+        @if (showPdfTemplateGuide) {
+          <aside class="comparison-sql-guide pdf-template-guide">
+            <div class="comparison-sql-guide__head">
+              <div>
+                <strong>Guia para criar Template PDF</strong>
+                <p>Use template PDF quando o relatório precisa sair em formato fixo, com cabeçalho, totais, agrupamentos ou layout de impressão.</p>
+              </div>
+              <button type="button" class="comparison-guide-close" (click)="togglePdfTemplateGuide()">Fechar</button>
             </div>
-            <button type="button" class="comparison-guide-close" (click)="togglePdfTemplateGuide()">Fechar</button>
-          </div>
-
-          <div class="comparison-guide-grid">
-            <section>
-              <h5>Como o template recebe os dados</h5>
-              <ol>
-                <li>A SQL do relatório define as colunas disponíveis para o template.</li>
-                <li>Cada alias da SQL vira um campo no template, por exemplo <code>nome_produtor</code>.</li>
-                <li>No Jasper, use os campos como <code>$F&#123;nome_produtor&#125;</code>.</li>
-                <li>Parâmetros detectados na SQL podem ser usados como filtros do relatório.</li>
-                <li>O template deve ser compatível com as colunas retornadas pela SQL principal.</li>
-              </ol>
-            </section>
-
-            <section>
-              <h5>Boas práticas</h5>
-              <ol>
-                <li>Use aliases simples, sem espaço e sem acento: <code>data_producao</code>, <code>quantidade</code>.</li>
-                <li>Evite mudar nomes de aliases depois que o template estiver pronto.</li>
-                <li>Formate valores monetários, datas e números no template quando possível.</li>
-                <li>Para totais, prefira trazer o valor agregado pela SQL ou criar variável no Jasper.</li>
-                <li>Teste a SQL antes de vincular o template para garantir que os campos existem.</li>
-              </ol>
-            </section>
-          </div>
-
-          <div class="comparison-guide-example">
-            <h5>Exemplo de SQL para template</h5>
-            <pre><code>SELECT
+            <div class="comparison-guide-grid">
+              <section>
+                <h5>Como o template recebe os dados</h5>
+                <ol>
+                  <li>A SQL do relatório define as colunas disponíveis para o template.</li>
+                  <li>Cada alias da SQL vira um campo no template, por exemplo <code>nome_produtor</code>.</li>
+                  <li>No Jasper, use os campos como <code>$F&#123;nome_produtor&#125;</code>.</li>
+                  <li>Parâmetros detectados na SQL podem ser usados como filtros do relatório.</li>
+                  <li>O template deve ser compatível com as colunas retornadas pela SQL principal.</li>
+                </ol>
+              </section>
+              <section>
+                <h5>Boas práticas</h5>
+                <ol>
+                  <li>Use aliases simples, sem espaço e sem acento: <code>data_producao</code>, <code>quantidade</code>.</li>
+                  <li>Evite mudar nomes de aliases depois que o template estiver pronto.</li>
+                  <li>Formate valores monetários, datas e números no template quando possível.</li>
+                  <li>Para totais, prefira trazer o valor agregado pela SQL ou criar variável no Jasper.</li>
+                  <li>Teste a SQL antes de vincular o template para garantir que os campos existem.</li>
+                </ol>
+              </section>
+            </div>
+            <div class="comparison-guide-example">
+              <h5>Exemplo de SQL para template</h5>
+              <pre><code>SELECT
   pd.dt AS data_producao,
   p.nome AS produtor,
   d.nome AS dieta,
@@ -116,18 +114,17 @@ WHERE pd.dt &gt;= :data_inicial
   AND pd.dt &lt;= :data_final
 GROUP BY pd.dt, p.nome, d.nome
 ORDER BY pd.dt, p.nome</code></pre>
-          </div>
-
-          <div class="comparison-guide-note">
-            No template Jasper, os campos desse exemplo seriam usados como
-            <b>$F&#123;data_producao&#125;</b>, <b>$F&#123;produtor&#125;</b>,
-            <b>$F&#123;dieta&#125;</b> e <b>$F&#123;quantidade_realizada&#125;</b>.
-          </div>
-
-          <div class="comparison-guide-warning">
-            Se o PDF sair em branco ou com erro de campo, verifique se o nome do campo no template é exatamente igual ao alias retornado pela SQL.
-          </div>
-        </aside>
+            </div>
+            <div class="comparison-guide-note">
+              No template Jasper, os campos desse exemplo seriam usados como
+              <b>$F&#123;data_producao&#125;</b>, <b>$F&#123;produtor&#125;</b>,
+              <b>$F&#123;dieta&#125;</b> e <b>$F&#123;quantidade_realizada&#125;</b>.
+            </div>
+            <div class="comparison-guide-warning">
+              Se o PDF sair em branco ou com erro de campo, verifique se o nome do campo no template é exatamente igual ao alias retornado pela SQL.
+            </div>
+          </aside>
+        }
 
         <label class="report-draft-toggle">
           <input
@@ -135,22 +132,24 @@ ORDER BY pd.dt, p.nome</code></pre>
             [ngModel]="templatePickerVisible"
             [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="onUsePdfTemplateChange($event)"
-          />
+            />
           <span>Usar template PDF</span>
         </label>
 
-        <div class="template-picker" *ngIf="templatePickerVisible">
-          <app-reports-multi-select
-            [options]="templateOptions"
-            mode="single"
-            [selectedValue]="reportDraft.jasperTemplateId"
-            placeholder="Selecione um template"
-            (selectedValueChange)="reportDraft.jasperTemplateId = $event"
-          ></app-reports-multi-select>
-          <app-button type="button" tone="neutral" variant="outline" (pressed)="openTemplateManager.emit()">
-            Gerenciar templates
-          </app-button>
-        </div>
+        @if (templatePickerVisible) {
+          <div class="template-picker">
+            <app-reports-multi-select
+              [options]="templateOptions"
+              mode="single"
+              [selectedValue]="reportDraft.jasperTemplateId"
+              placeholder="Selecione um template"
+              (selectedValueChange)="reportDraft.jasperTemplateId = $event"
+            ></app-reports-multi-select>
+            <app-button type="button" tone="neutral" variant="outline" (pressed)="openTemplateManager.emit()">
+              Gerenciar templates
+            </app-button>
+          </div>
+        }
       </section>
 
       <section class="report-draft-section report-draft-section--sql">
@@ -181,97 +180,125 @@ ORDER BY pd.dt, p.nome</code></pre>
           ></textarea>
         </label>
         <div class="report-draft-feedback">
-          <span class="report-chip report-chip--ok" *ngIf="validationResult?.valid">SQL válido</span>
-          <span class="report-chip report-chip--error" *ngIf="validationResult && !validationResult.valid">SQL inválido</span>
+          @if (validationResult?.valid) {
+            <span class="report-chip report-chip--ok">SQL válido</span>
+          }
+          @if (validationResult && !validationResult.valid) {
+            <span class="report-chip report-chip--error">SQL inválido</span>
+          }
           <span class="report-chip report-chip--neutral">
             {{ reportDraftVariables.length }} {{ reportDraftVariables.length === 1 ? 'variável detectada' : 'variáveis detectadas' }}
           </span>
         </div>
 
-        <div class="vars-panel report-validation-params" *ngIf="reportDraftVariables.length">
-          <div class="vars-title">Parâmetros para validação</div>
-          <div class="vars-grid">
-            <label class="var-field" *ngFor="let v of reportDraftVariables">
-              <span>{{ v.label || v.key }} <em *ngIf="v.required">*</em></span>
-              <ng-container *ngIf="v.multiple; else singleValidationInput">
-                <textarea
-                  class="ui-textarea"
-                  rows="2"
-                  [ngModel]="validationInputs[v.key] || ''"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
-                  placeholder="Valores separados por vírgula"
-                ></textarea>
-              </ng-container>
-              <ng-template #singleValidationInput>
-                <ng-container [ngSwitch]="v.type">
-                  <input
-                    class="ui-input"
-                    *ngSwitchCase="'date'"
-                    type="date"
-                    [ngModel]="validationInputs[v.key] || ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
-                  />
-                  <input
-                    class="ui-input"
-                    *ngSwitchCase="'datetime'"
-                    type="datetime-local"
-                    [ngModel]="validationInputs[v.key] || ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
-                  />
-                  <input
-                    class="ui-input"
-                    *ngSwitchCase="'number'"
-                    type="number"
-                    [ngModel]="validationInputs[v.key] || ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
-                  />
-                  <app-reports-multi-select
-                    *ngSwitchCase="'boolean'"
-                    [options]="booleanOptions"
-                    mode="single"
-                    [selectedValue]="validationInputs[v.key] || ''"
-                    placeholder="(vazio)"
-                    (selectedValueChange)="validationInputChange.emit({ key: v.key, value: $event })"
-                  ></app-reports-multi-select>
-                  <input
-                    class="ui-input"
-                    *ngSwitchDefault
-                    type="text"
-                    [ngModel]="validationInputs[v.key] || ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
-                  />
-                </ng-container>
-              </ng-template>
-            </label>
+        @if (reportDraftVariables.length) {
+          <div class="vars-panel report-validation-params">
+            <div class="vars-title">Parâmetros para validação</div>
+            <div class="vars-grid">
+              @for (v of reportDraftVariables; track v) {
+                <label class="var-field">
+                  <span>{{ v.label || v.key }} @if (v.required) {
+                    <em>*</em>
+                  }</span>
+                  @if (v.multiple) {
+                    <textarea
+                      class="ui-textarea"
+                      rows="2"
+                      [ngModel]="validationInputs[v.key] || ''"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
+                      placeholder="Valores separados por vírgula"
+                    ></textarea>
+                  } @else {
+                    @switch (v.type) {
+                      @case ('date') {
+                        <input
+                          class="ui-input"
+                          type="date"
+                          [ngModel]="validationInputs[v.key] || ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
+                          />
+                      }
+                      @case ('datetime') {
+                        <input
+                          class="ui-input"
+                          type="datetime-local"
+                          [ngModel]="validationInputs[v.key] || ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
+                          />
+                      }
+                      @case ('number') {
+                        <input
+                          class="ui-input"
+                          type="number"
+                          [ngModel]="validationInputs[v.key] || ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
+                          />
+                      }
+                      @case ('boolean') {
+                        <app-reports-multi-select
+                          [options]="booleanOptions"
+                          mode="single"
+                          [selectedValue]="validationInputs[v.key] || ''"
+                          placeholder="(vazio)"
+                          (selectedValueChange)="validationInputChange.emit({ key: v.key, value: $event })"
+                        ></app-reports-multi-select>
+                      }
+                      @default {
+                        <input
+                          class="ui-input"
+                          type="text"
+                          [ngModel]="validationInputs[v.key] || ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="validationInputChange.emit({ key: v.key, value: $event })"
+                          />
+                      }
+                    }
+                  }
+                </label>
+              }
+            </div>
           </div>
-        </div>
+        }
 
         <div class="report-preview">
           <div class="report-preview__title">Preview rápido (máx. 5 linhas)</div>
-          <p class="muted" *ngIf="previewLoading">Executando teste...</p>
-          <p class="params-error" *ngIf="previewError">{{ previewError }}</p>
-          <p class="muted" *ngIf="!previewLoading && !previewError && !previewRows.length">
-            Ainda não há preview. Clique em "Executar teste".
-          </p>
-          <div class="report-preview__table-wrap" *ngIf="!previewLoading && !previewError && previewRows.length">
-            <table class="report-preview__table">
-              <thead>
-                <tr>
-                  <th *ngFor="let col of previewColumns">{{ col }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let row of previewRows">
-                  <td *ngFor="let col of previewColumns">{{ row[col] }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          @if (previewLoading) {
+            <p class="muted">Executando teste...</p>
+          }
+          @if (previewError) {
+            <p class="params-error">{{ previewError }}</p>
+          }
+          @if (!previewLoading && !previewError && !previewRows.length) {
+            <p class="muted">
+              Ainda não há preview. Clique em "Executar teste".
+            </p>
+          }
+          @if (!previewLoading && !previewError && previewRows.length) {
+            <div class="report-preview__table-wrap">
+              <table class="report-preview__table">
+                <thead>
+                  <tr>
+                    @for (col of previewColumns; track col) {
+                      <th>{{ col }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of previewRows; track row) {
+                    <tr>
+                      @for (col of previewColumns; track col) {
+                        <td>{{ row[col] }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         </div>
       </section>
 
@@ -287,7 +314,7 @@ ORDER BY pd.dt, p.nome</code></pre>
             (click)="toggleComparisonSqlGuide()"
             [attr.aria-expanded]="showComparisonSqlGuide"
             title="Guia de SQL para comparação"
-          >
+            >
             i
           </button>
         </div>
@@ -295,43 +322,41 @@ ORDER BY pd.dt, p.nome</code></pre>
           Preencha apenas se este relatório precisa ser comparado com dados do SAP HANA.
         </p>
 
-        <aside class="comparison-sql-guide" *ngIf="showComparisonSqlGuide">
-          <div class="comparison-sql-guide__head">
-            <div>
-              <strong>Guia para criar SQL de comparação</strong>
-              <p>A comparação cruza o resultado do Agromobi com o SAP HANA usando uma coluna de chave.</p>
+        @if (showComparisonSqlGuide) {
+          <aside class="comparison-sql-guide">
+            <div class="comparison-sql-guide__head">
+              <div>
+                <strong>Guia para criar SQL de comparação</strong>
+                <p>A comparação cruza o resultado do Agromobi com o SAP HANA usando uma coluna de chave.</p>
+              </div>
+              <button type="button" class="comparison-guide-close" (click)="toggleComparisonSqlGuide()">Fechar</button>
             </div>
-            <button type="button" class="comparison-guide-close" (click)="toggleComparisonSqlGuide()">Fechar</button>
-          </div>
-
-          <div class="comparison-guide-grid">
-            <section>
-              <h5>Regras obrigatórias</h5>
-              <ol>
-                <li>A SQL principal e a SQL SAP devem retornar uma coluna com o mesmo alias da chave.</li>
-                <li>O campo <b>comparisonKey</b> deve ser exatamente esse alias, por exemplo <code>id_agromobi</code>.</li>
-                <li>Campos que serão comparados precisam ter aliases iguais nas duas consultas.</li>
-                <li>Use os mesmos placeholders de filtro nas duas consultas quando o filtro afetar os dois lados.</li>
-                <li>Evite <code>SELECT *</code>; retorne apenas chave e colunas necessárias para comparar.</li>
-              </ol>
-            </section>
-
-            <section>
-              <h5>Boas práticas</h5>
-              <ol>
-                <li>Para números, retorne número puro, não texto formatado com <code>TO_CHAR</code>.</li>
-                <li>Para datas, use o mesmo formato ou o mesmo tipo dos dois lados.</li>
-                <li>Use <code>COALESCE</code> quando nulos puderem atrapalhar a comparação.</li>
-                <li>No SAP HANA, use aspas duplas em tabelas/colunas com nomes sensíveis a maiúsculas.</li>
-                <li>No SAP HANA, também coloque os aliases entre aspas duplas para preservar o nome retornado.</li>
-                <li>Ordenação é opcional; a comparação usa a chave, não a ordem das linhas.</li>
-              </ol>
-            </section>
-          </div>
-
-          <div class="comparison-guide-example">
-            <h5>Exemplo Agromobi</h5>
-            <pre><code>SELECT
+            <div class="comparison-guide-grid">
+              <section>
+                <h5>Regras obrigatórias</h5>
+                <ol>
+                  <li>A SQL principal e a SQL SAP devem retornar uma coluna com o mesmo alias da chave.</li>
+                  <li>O campo <b>comparisonKey</b> deve ser exatamente esse alias, por exemplo <code>id_agromobi</code>.</li>
+                  <li>Campos que serão comparados precisam ter aliases iguais nas duas consultas.</li>
+                  <li>Use os mesmos placeholders de filtro nas duas consultas quando o filtro afetar os dois lados.</li>
+                  <li>Evite <code>SELECT *</code>; retorne apenas chave e colunas necessárias para comparar.</li>
+                </ol>
+              </section>
+              <section>
+                <h5>Boas práticas</h5>
+                <ol>
+                  <li>Para números, retorne número puro, não texto formatado com <code>TO_CHAR</code>.</li>
+                  <li>Para datas, use o mesmo formato ou o mesmo tipo dos dois lados.</li>
+                  <li>Use <code>COALESCE</code> quando nulos puderem atrapalhar a comparação.</li>
+                  <li>No SAP HANA, use aspas duplas em tabelas/colunas com nomes sensíveis a maiúsculas.</li>
+                  <li>No SAP HANA, também coloque os aliases entre aspas duplas para preservar o nome retornado.</li>
+                  <li>Ordenação é opcional; a comparação usa a chave, não a ordem das linhas.</li>
+                </ol>
+              </section>
+            </div>
+            <div class="comparison-guide-example">
+              <h5>Exemplo Agromobi</h5>
+              <pre><code>SELECT
   pd.id_agromobi AS id_agromobi,
   pd.dt AS data_producao,
   SUM(pd.qt_ordem_realizada) AS quantidade
@@ -339,11 +364,10 @@ FROM confinamento.producao_dieta pd
 WHERE pd.dt &gt;= :data_inicial
   AND pd.dt &lt;= :data_final
 GROUP BY pd.id_agromobi, pd.dt</code></pre>
-          </div>
-
-          <div class="comparison-guide-example">
-            <h5>Exemplo SAP HANA</h5>
-            <pre><code>SELECT
+            </div>
+            <div class="comparison-guide-example">
+              <h5>Exemplo SAP HANA</h5>
+              <pre><code>SELECT
   T0."U_IdAgromobi" AS "id_agromobi",
   T0."DocDate" AS "data_producao",
   SUM(T1."Quantity") AS "quantidade"
@@ -352,17 +376,16 @@ JOIN "INV1" T1 ON T1."DocEntry" = T0."DocEntry"
 WHERE T0."DocDate" &gt;= :data_inicial
   AND T0."DocDate" &lt;= :data_final
 GROUP BY T0."U_IdAgromobi", T0."DocDate"</code></pre>
-          </div>
-
-          <div class="comparison-guide-note">
-            Neste exemplo, informe <b>id_agromobi</b> no campo <b>comparisonKey</b>. A tela vai comparar
-            <b>data_producao</b> e <b>quantidade</b> para cada chave.
-          </div>
-
-          <div class="comparison-guide-warning">
-            Se aparecer erro de campo de comparação ausente, significa que uma das duas consultas não retornou a coluna com o alias informado em <b>comparisonKey</b>.
-          </div>
-        </aside>
+            </div>
+            <div class="comparison-guide-note">
+              Neste exemplo, informe <b>id_agromobi</b> no campo <b>comparisonKey</b>. A tela vai comparar
+              <b>data_producao</b> e <b>quantidade</b> para cada chave.
+            </div>
+            <div class="comparison-guide-warning">
+              Se aparecer erro de campo de comparação ausente, significa que uma das duas consultas não retornou a coluna com o alias informado em <b>comparisonKey</b>.
+            </div>
+          </aside>
+        }
 
         <label class="var-field">
           <span>SQL SAP HANA</span>
@@ -382,87 +405,104 @@ GROUP BY T0."U_IdAgromobi", T0."DocDate"</code></pre>
             [(ngModel)]="reportDraft.comparisonKey"
             [ngModelOptions]="{ standalone: true }"
             placeholder="Ex: chave"
-          />
+            />
         </label>
       </section>
 
       <div class="vars-panel">
         <div class="vars-title">Variáveis detectadas</div>
-        <div class="draft-vars-empty" *ngIf="!reportDraftVariables.length">
-          Nenhum placeholder :variavel detectado na SQL.
-        </div>
-        <div class="draft-vars-grid" *ngIf="reportDraftVariables.length">
-          <div class="draft-vars-head-row">
-            <div class="draft-vars-head">Ordem</div>
-            <div class="draft-vars-head">Key</div>
-            <div class="draft-vars-head">Label</div>
-            <div class="draft-vars-head">Tipo</div>
-            <div class="draft-vars-head">Obrigatória</div>
-            <div class="draft-vars-head">Múltipla</div>
-            <div class="draft-vars-head">Padrão</div>
-            <div class="draft-vars-head">SQL opções</div>
+        @if (!reportDraftVariables.length) {
+          <div class="draft-vars-empty">
+            Nenhum placeholder :variavel detectado na SQL.
           </div>
-
-          <div cdkDropList [cdkDropListData]="reportDraftVariables" (cdkDropListDropped)="variablesDrop.emit($event)">
-            <div class="draft-vars-row" *ngFor="let v of reportDraftVariables; let i = index" cdkDrag>
-              <div class="draft-order-controls" cdkDragHandle title="Arraste para ordenar">
-                ⋮⋮
-              </div>
-              <div>{{ v.key }}</div>
-              <div>
-                <input class="ui-input" type="text" [(ngModel)]="v.label" [ngModelOptions]="{ standalone: true }" />
-              </div>
-              <div>
-                <app-reports-multi-select
-                  [options]="variableTypeOptions"
-                  mode="single"
-                  [selectedValue]="v.type"
-                  (selectedValueChange)="onVariableTypeChange(i, $event)"
-                ></app-reports-multi-select>
-              </div>
-              <div>
-                <input type="checkbox" [(ngModel)]="v.required" [ngModelOptions]="{ standalone: true }" />
-              </div>
-              <div>
-                <input type="checkbox" [(ngModel)]="v.multiple" [ngModelOptions]="{ standalone: true }" />
-              </div>
-              <div>
-                <input
-                  class="ui-input"
-                  type="text"
-                  [(ngModel)]="v.defaultValue"
-                  [ngModelOptions]="{ standalone: true }"
-                  placeholder="opcional"
-                />
-              </div>
-              <div>
-                <textarea
-                  class="ui-textarea"
-                  rows="2"
-                  [(ngModel)]="v.optionsSql"
-                  [ngModelOptions]="{ standalone: true }"
-                  placeholder="SELECT id AS valor, nome AS descricao FROM ... WHERE ..."
-                ></textarea>
-              </div>
+        }
+        @if (reportDraftVariables.length) {
+          <div class="draft-vars-grid">
+            <div class="draft-vars-head-row">
+              <div class="draft-vars-head">Ordem</div>
+              <div class="draft-vars-head">Key</div>
+              <div class="draft-vars-head">Label</div>
+              <div class="draft-vars-head">Tipo</div>
+              <div class="draft-vars-head">Obrigatória</div>
+              <div class="draft-vars-head">Múltipla</div>
+              <div class="draft-vars-head">Padrão</div>
+              <div class="draft-vars-head">SQL opções</div>
+            </div>
+            <div cdkDropList [cdkDropListData]="reportDraftVariables" (cdkDropListDropped)="variablesDrop.emit($event)">
+              @for (v of reportDraftVariables; track v; let i = $index) {
+                <div class="draft-vars-row" cdkDrag>
+                  <div class="draft-order-controls" cdkDragHandle title="Arraste para ordenar">
+                    ⋮⋮
+                  </div>
+                  <div>{{ v.key }}</div>
+                  <div>
+                    <input class="ui-input" type="text" [(ngModel)]="v.label" [ngModelOptions]="{ standalone: true }" />
+                  </div>
+                  <div>
+                    <app-reports-multi-select
+                      [options]="variableTypeOptions"
+                      mode="single"
+                      [selectedValue]="v.type"
+                      (selectedValueChange)="onVariableTypeChange(i, $event)"
+                    ></app-reports-multi-select>
+                  </div>
+                  <div>
+                    <input type="checkbox" [(ngModel)]="v.required" [ngModelOptions]="{ standalone: true }" />
+                  </div>
+                  <div>
+                    <input type="checkbox" [(ngModel)]="v.multiple" [ngModelOptions]="{ standalone: true }" />
+                  </div>
+                  <div>
+                    <input
+                      class="ui-input"
+                      type="text"
+                      [(ngModel)]="v.defaultValue"
+                      [ngModelOptions]="{ standalone: true }"
+                      placeholder="opcional"
+                      />
+                  </div>
+                  <div>
+                    <textarea
+                      class="ui-textarea"
+                      rows="2"
+                      [(ngModel)]="v.optionsSql"
+                      [ngModelOptions]="{ standalone: true }"
+                      placeholder="SELECT id AS valor, nome AS descricao FROM ... WHERE ..."
+                    ></textarea>
+                  </div>
+                </div>
+              }
             </div>
           </div>
-        </div>
+        }
       </div>
 
-      <p class="params-error" *ngIf="reportDraftError">{{ reportDraftError }}</p>
-      <p class="params-error" *ngIf="validationError">{{ validationError }}</p>
-      <div class="report-validation" *ngIf="validationResult as result">
-        <p class="report-validation__status" [class.report-validation__status--ok]="result.valid">
-          {{ result.valid ? 'Consulta válida' : 'Consulta inválida' }}
-        </p>
-        <ul class="report-validation__errors" *ngIf="result.errors?.length">
-          <li *ngFor="let err of result.errors">{{ err }}</li>
-        </ul>
-        <label class="var-field" *ngIf="result.renderedQuery">
-          <span>SQL renderizada</span>
-          <textarea class="ui-textarea" rows="4" [value]="result.renderedQuery" readonly></textarea>
-        </label>
-      </div>
+      @if (reportDraftError) {
+        <p class="params-error">{{ reportDraftError }}</p>
+      }
+      @if (validationError) {
+        <p class="params-error">{{ validationError }}</p>
+      }
+      @if (validationResult; as result) {
+        <div class="report-validation">
+          <p class="report-validation__status" [class.report-validation__status--ok]="result.valid">
+            {{ result.valid ? 'Consulta válida' : 'Consulta inválida' }}
+          </p>
+          @if (result.errors?.length) {
+            <ul class="report-validation__errors">
+              @for (err of result.errors; track err) {
+                <li>{{ err }}</li>
+              }
+            </ul>
+          }
+          @if (result.renderedQuery) {
+            <label class="var-field">
+              <span>SQL renderizada</span>
+              <textarea class="ui-textarea" rows="4" [value]="result.renderedQuery" readonly></textarea>
+            </label>
+          }
+        </div>
+      }
     </div>
 
     <div class="report-modal__footer">

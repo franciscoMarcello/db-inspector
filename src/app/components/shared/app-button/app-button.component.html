@@ -7,8 +7,12 @@
   [attr.type]="type"
   [disabled]="disabled"
   (click)="onClick($event)"
->
-  <mat-icon *ngIf="icon && iconPosition === 'left'" class="app-btn__icon" [ngClass]="iconClasses">{{ icon }}</mat-icon>
+  >
+  @if (icon && iconPosition === 'left') {
+    <mat-icon class="app-btn__icon" [ngClass]="iconClasses">{{ icon }}</mat-icon>
+  }
   <span class="app-btn__label"><ng-content></ng-content></span>
-  <mat-icon *ngIf="icon && iconPosition === 'right'" class="app-btn__icon" [ngClass]="iconClasses">{{ icon }}</mat-icon>
+  @if (icon && iconPosition === 'right') {
+    <mat-icon class="app-btn__icon" [ngClass]="iconClasses">{{ icon }}</mat-icon>
+  }
 </button>

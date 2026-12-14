@@ -5,7 +5,7 @@
   [class.multi-select--single]="mode === 'single'"
   [class.multi-select--sm]="size === 'sm'"
   [class.multi-select--plain]="!searchable"
->
+  >
   <button
     type="button"
     class="multi-select__trigger"
@@ -16,72 +16,80 @@
     (keydown)="onTriggerKeydown($event)"
     (click)="toggleOpen()"
     [disabled]="disabled"
-  >
+    >
     <span class="multi-select__label">{{ summaryLabel }}</span>
     <span class="multi-select__caret">{{ open ? '▴' : '▾' }}</span>
   </button>
 
-  <div
-    class="multi-select__panel"
-    *ngIf="open"
-    [id]="panelId"
-    role="listbox"
-    [attr.aria-label]="ariaLabel || null"
-    [attr.aria-multiselectable]="mode === 'multiple'"
-    [attr.aria-activedescendant]="activeDescendantId"
-    (click)="$event.stopPropagation()"
-  >
-    <div class="multi-select__toolbar" *ngIf="searchable">
-      <input
-        type="text"
-        class="multi-select__search"
-        placeholder="Buscar..."
-        [(ngModel)]="searchTerm"
-        (ngModelChange)="onSearchTermChange()"
-        (keydown)="onSearchKeydown($event)"
-        [ngModelOptions]="{ standalone: true }"
-      />
-      <button
-        *ngIf="mode === 'multiple'"
-        type="button"
-        class="multi-select__action"
-        (click)="selectAllFiltered()"
+  @if (open) {
+    <div
+      class="multi-select__panel"
+      [id]="panelId"
+      role="listbox"
+      [attr.aria-label]="ariaLabel || null"
+      [attr.aria-multiselectable]="mode === 'multiple'"
+      [attr.aria-activedescendant]="activeDescendantId"
+      (click)="$event.stopPropagation()"
       >
-        Todos
-      </button>
-      <button type="button" class="multi-select__action" (click)="clearSelection()">Limpar</button>
+      @if (searchable) {
+        <div class="multi-select__toolbar">
+          <input
+            type="text"
+            class="multi-select__search"
+            placeholder="Buscar..."
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearchTermChange()"
+            (keydown)="onSearchKeydown($event)"
+            [ngModelOptions]="{ standalone: true }"
+            />
+          @if (mode === 'multiple') {
+            <button
+              type="button"
+              class="multi-select__action"
+              (click)="selectAllFiltered()"
+              >
+              Todos
+            </button>
+          }
+          <button type="button" class="multi-select__action" (click)="clearSelection()">Limpar</button>
+        </div>
+      }
+      @if (!loading) {
+        <div class="multi-select__list">
+          @for (opt of filteredOptions; track opt; let i = $index) {
+            <div
+              class="multi-select__item"
+              [class.is-highlighted]="highlightedIndex === i"
+              >
+              @if (mode === 'multiple') {
+                <input
+                  type="checkbox"
+                  [checked]="isChecked(opt.value)"
+                  (click)="$event.stopPropagation()"
+                  (change)="toggleOption(opt.value, checkboxRef.checked)"
+                  #checkboxRef
+                  />
+              }
+              <button
+                type="button"
+                class="multi-select__item-action"
+                [id]="optionId(opt.value)"
+                role="option"
+                [attr.aria-selected]="isChecked(opt.value)"
+                (keydown)="onOptionKeydown($event, i, opt.value)"
+                (click)="toggleOptionByClick(opt.value, $event)"
+                >
+                {{ opt.label }}
+              </button>
+            </div>
+          }
+          @if (!filteredOptions.length) {
+            <div class="multi-select__empty">Sem opções</div>
+          }
+        </div>
+      } @else {
+        <div class="multi-select__empty">Carregando opções...</div>
+      }
     </div>
-
-    <div class="multi-select__list" *ngIf="!loading; else loadingTpl">
-      <div
-        class="multi-select__item"
-        *ngFor="let opt of filteredOptions; let i = index"
-        [class.is-highlighted]="highlightedIndex === i"
-      >
-        <input
-          *ngIf="mode === 'multiple'"
-          type="checkbox"
-          [checked]="isChecked(opt.value)"
-          (click)="$event.stopPropagation()"
-          (change)="toggleOption(opt.value, checkboxRef.checked)"
-          #checkboxRef
-        />
-        <button
-          type="button"
-          class="multi-select__item-action"
-          [id]="optionId(opt.value)"
-          role="option"
-          [attr.aria-selected]="isChecked(opt.value)"
-          (keydown)="onOptionKeydown($event, i, opt.value)"
-          (click)="toggleOptionByClick(opt.value, $event)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
-      <div class="multi-select__empty" *ngIf="!filteredOptions.length">Sem opções</div>
-    </div>
-    <ng-template #loadingTpl>
-      <div class="multi-select__empty">Carregando opções...</div>
-    </ng-template>
-  </div>
+  }
 </div>

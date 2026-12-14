@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvStorageService } from './env-storage.service';
 import { AiApproval, AiToken, AiTokenCreated, ReportService } from './report.service';
@@ -31,7 +31,7 @@ describe('ReportService - IA (tokens, pedidos e instrucoes)', () => {
     backend = '/api/db';
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend }) } },
       ],
@@ -94,7 +94,7 @@ describe('ReportService - IA (tokens, pedidos e instrucoes)', () => {
 
     service.listAiApprovals(null).subscribe();
     const all = http.expectOne((req) => req.url === '/api/db/ai-approvals');
-    expect(all.request.params.has('status')).toBeFalse();
+    expect(all.request.params.has('status')).toBe(false);
     all.flush([]);
   });
 
@@ -142,7 +142,7 @@ describe('ReportService - IA (tokens, pedidos e instrucoes)', () => {
     expect(req.request.method).toBe('GET');
     expect(req.request.responseType).toBe('blob');
     req.flush(new Blob(['PK']));
-    expect(result).toEqual(jasmine.any(Blob));
+    expect(result).toEqual(expect.any(Blob));
   });
 
   it('carrega as instrucoes da IA como texto', () => {

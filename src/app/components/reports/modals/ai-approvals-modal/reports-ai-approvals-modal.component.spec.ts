@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -80,16 +81,16 @@ describe('reports-ai-approvals-modal helpers', () => {
 describe('ReportsAiApprovalsModalComponent', () => {
   let fixture: ComponentFixture<ReportsAiApprovalsModalComponent>;
   let component: ReportsAiApprovalsModalComponent;
-  let service: jasmine.SpyObj<ReportService>;
-  let changed: jasmine.Spy;
+  let service: MockedObject<ReportService>;
+  let changed: Mock;
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<ReportService>('ReportService', [
-      'listAiApprovals',
-      'approveAiApproval',
-      'denyAiApproval',
-    ]);
-    service.listAiApprovals.and.returnValue(of([approval({ linhasPedidas: 9000 })]));
+    service = {
+      listAiApprovals: vi.fn().mockName('ReportService.listAiApprovals'),
+      approveAiApproval: vi.fn().mockName('ReportService.approveAiApproval'),
+      denyAiApproval: vi.fn().mockName('ReportService.denyAiApproval'),
+    } as unknown as MockedObject<ReportService>;
+    service.listAiApprovals.mockReturnValue(of([approval({ linhasPedidas: 9000 })]));
 
     await TestBed.configureTestingModule({
       imports: [ReportsAiApprovalsModalComponent],
@@ -98,14 +99,15 @@ describe('ReportsAiApprovalsModalComponent', () => {
 
     fixture = TestBed.createComponent(ReportsAiApprovalsModalComponent);
     component = fixture.componentInstance;
-    changed = jasmine.createSpy('changed');
+    changed = vi.fn().mockName('changed');
     component.changed.subscribe(changed);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   });
 
   it('abre listando os pendentes e mostra os dados do pedido', () => {
-    expect(service.listAiApprovals).toHaveBeenCalledOnceWith('PENDING');
+    expect(service.listAiApprovals).toHaveBeenCalledTimes(1);
+    expect(service.listAiApprovals).toHaveBeenCalledWith('PENDING');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('agente custos');
     expect(text).toContain('fechamento da safra');
@@ -116,7 +118,11 @@ describe('ReportsAiApprovalsModalComponent', () => {
   it('filtra por status e usa sem filtro para "Todos"', () => {
     component.setFilter('DENIED');
     component.setFilter('ALL');
-    expect(service.listAiApprovals.calls.allArgs()).toEqual([['PENDING'], ['DENIED'], [null]]);
+    expect(vi.mocked(service.listAiApprovals).mock.calls).toEqual([
+      ['PENDING'],
+      ['DENIED'],
+      [null],
+    ]);
   });
 
   it('abre a aprovacao com linhas pedidas limitadas a 5000 e 60 minutos', () => {
@@ -142,7 +148,7 @@ describe('ReportsAiApprovalsModalComponent', () => {
 
   it('aprova com os valores escolhidos, recarrega e avisa o contador', () => {
     const item = approval();
-    service.approveAiApproval.and.returnValue(of({ ...item, status: 'APPROVED' }));
+    service.approveAiApproval.mockReturnValue(of({ ...item, status: 'APPROVED' }));
     component.startDecision(item, 'approve');
     component.rows.set(300);
     component.minutes.set(90);
@@ -150,7 +156,9 @@ describe('ReportsAiApprovalsModalComponent', () => {
 
     component.confirmDecision(item);
 
-    expect(service.approveAiApproval).toHaveBeenCalledOnceWith('a1', {
+    expect(service.approveAiApproval).toHaveBeenCalledTimes(1);
+
+    expect(service.approveAiApproval).toHaveBeenCalledWith('a1', {
       linhas: 300,
       minutos: 90,
       nota: 'revisado',
@@ -163,19 +171,21 @@ describe('ReportsAiApprovalsModalComponent', () => {
 
   it('nega com nota', () => {
     const item = approval();
-    service.denyAiApproval.and.returnValue(of({ ...item, status: 'DENIED' }));
+    service.denyAiApproval.mockReturnValue(of({ ...item, status: 'DENIED' }));
     component.startDecision(item, 'deny');
     component.note.set('fora do escopo');
 
     component.confirmDecision(item);
 
-    expect(service.denyAiApproval).toHaveBeenCalledOnceWith('a1', 'fora do escopo');
+    expect(service.denyAiApproval).toHaveBeenCalledTimes(1);
+
+    expect(service.denyAiApproval).toHaveBeenCalledWith('a1', 'fora do escopo');
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
   it('em 409 avisa que ja foi decidido, recarrega a lista e o contador', () => {
     const item = approval();
-    service.approveAiApproval.and.returnValue(
+    service.approveAiApproval.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409, error: { mensagem: 'ja decidida' } })),
     );
     component.startDecision(item, 'approve');
@@ -191,7 +201,7 @@ describe('ReportsAiApprovalsModalComponent', () => {
 
   it('mantem o formulario aberto e mostra o erro em outras falhas', () => {
     const item = approval();
-    service.approveAiApproval.and.returnValue(
+    service.approveAiApproval.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 500, error: { mensagem: 'banco fora' } })),
     );
     component.startDecision(item, 'approve');
