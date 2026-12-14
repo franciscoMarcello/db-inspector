@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, Input } from '@angular/core';
+import { Component, ElementRef, HostListener, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 type SortDirection = 'asc' | 'desc';
@@ -23,6 +23,7 @@ export type ResultTableCellContext = {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './result-table.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./result-table.component.css'],
 })
 export class ResultTableComponent {

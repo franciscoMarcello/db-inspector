@@ -58,9 +58,10 @@ for (const [label, dark] of [
     for (const [fg, bg, minimum] of PAIRS) {
       it(`${fg} sobre ${bg} tem contraste de pelo menos ${minimum}`, () => {
         const ratio = contrastRatio(token(fg), token(bg));
-        expect(ratio)
-          .withContext(`${token(fg)} sobre ${token(bg)} = ${ratio.toFixed(2)}`)
-          .toBeGreaterThanOrEqual(minimum);
+        expect(
+          ratio,
+          `${token(fg)} sobre ${token(bg)} = ${ratio.toFixed(2)}`,
+        ).toBeGreaterThanOrEqual(minimum);
       });
     }
   });

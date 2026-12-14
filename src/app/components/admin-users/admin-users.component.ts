@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
@@ -15,6 +15,7 @@ import { AdminRole, AdminUser, AdminUserService } from '../../services/admin-use
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule, ReportsMultiSelectComponent, AppButtonComponent, AdminUsersPermissionsAclComponent],
   templateUrl: './admin-users.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./admin-users.component.css'],
 })
 export class AdminUsersComponent implements OnInit {

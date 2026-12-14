@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from './services/auth.service';
@@ -11,6 +11,7 @@ import { AppButtonComponent } from './components/shared/app-button/app-button.co
   standalone: true,
   imports: [RouterOutlet, MatIconModule, AppButtonComponent],
   templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app.css'],
 })
 export class App {

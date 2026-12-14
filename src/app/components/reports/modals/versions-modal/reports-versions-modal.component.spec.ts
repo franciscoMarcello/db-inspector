@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
@@ -124,8 +125,8 @@ describe('reports-versions-modal helpers', () => {
       reuse: true,
     });
     const discarded = versionActionsFor(summary({ status: 'DISCARDED' }));
-    expect(discarded.publish || discarded.discard || discarded.restore).toBeFalse();
-    expect(discarded.reuse).toBeTrue();
+    expect(discarded.publish || discarded.discard || discarded.restore).toBe(false);
+    expect(discarded.reuse).toBe(true);
     expect(versionActionsFor(summary({ status: 'REPLACED_DRAFT', hasJrxml: true }))).toEqual({
       preview: true,
       pdf: true,
@@ -134,7 +135,7 @@ describe('reports-versions-modal helpers', () => {
       restore: false,
       reuse: true,
     });
-    expect(versionActionsFor(null).preview).toBeFalse();
+    expect(versionActionsFor(null).preview).toBe(false);
   });
 
   it('avisa quando o rascunho foi feito sobre uma versao diferente da publicada', () => {
@@ -228,7 +229,7 @@ describe('reports-versions-modal helpers', () => {
 describe('ReportsVersionsModalComponent', () => {
   let fixture: ComponentFixture<ReportsVersionsModalComponent>;
   let component: ReportsVersionsModalComponent;
-  let service: jasmine.SpyObj<ReportService>;
+  let service: MockedObject<ReportService>;
   let emitted: ReportVersionsChange[];
 
   const versions = [
@@ -267,18 +268,18 @@ describe('ReportsVersionsModalComponent', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<ReportService>('ReportService', [
-      'listReportVersions',
-      'getReportVersion',
-      'runReportVersion',
-      'generateReportVersionPdf',
-      'publishReportVersion',
-      'discardReportVersion',
-      'restoreReportVersion',
-      'reuseReportVersion',
-    ]);
-    service.listReportVersions.and.callFake(() => of(versions));
-    service.getReportVersion.and.callFake((_id: string, n: number) => of(contents[n]));
+    service = {
+      listReportVersions: vi.fn().mockName('ReportService.listReportVersions'),
+      getReportVersion: vi.fn().mockName('ReportService.getReportVersion'),
+      runReportVersion: vi.fn().mockName('ReportService.runReportVersion'),
+      generateReportVersionPdf: vi.fn().mockName('ReportService.generateReportVersionPdf'),
+      publishReportVersion: vi.fn().mockName('ReportService.publishReportVersion'),
+      discardReportVersion: vi.fn().mockName('ReportService.discardReportVersion'),
+      restoreReportVersion: vi.fn().mockName('ReportService.restoreReportVersion'),
+      reuseReportVersion: vi.fn().mockName('ReportService.reuseReportVersion'),
+    } as unknown as MockedObject<ReportService>;
+    service.listReportVersions.mockImplementation(() => of(versions));
+    service.getReportVersion.mockImplementation((_id: string, n: number) => of(contents[n]));
 
     await TestBed.configureTestingModule({
       imports: [ReportsVersionsModalComponent],
@@ -297,7 +298,9 @@ describe('ReportsVersionsModalComponent', () => {
   it('carrega as versoes ao abrir e seleciona o rascunho aberto', async () => {
     await openWith(report());
 
-    expect(service.listReportVersions).toHaveBeenCalledOnceWith('r1');
+    expect(service.listReportVersions).toHaveBeenCalledTimes(1);
+
+    expect(service.listReportVersions).toHaveBeenCalledWith('r1');
     expect(component.selectedNumber()).toBe(3);
     expect(component.selectedVersion()?.sql).toContain(':safra');
     expect(component.currentPublished()?.versionNumber).toBe(2);
@@ -322,8 +325,8 @@ describe('ReportsVersionsModalComponent', () => {
     component.selectVersion(1);
     fixture.detectChanges();
 
-    expect(component.actions().restore).toBeTrue();
-    expect(component.actions().publish).toBeFalse();
+    expect(component.actions().restore).toBe(true);
+    expect(component.actions().publish).toBe(false);
     expect(component.baseWarning()).toBe('');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Restaurar');
@@ -332,7 +335,7 @@ describe('ReportsVersionsModalComponent', () => {
 
   it('so permite comparar quando a versao nao e a publicada atual', async () => {
     await openWith(report());
-    expect(component.canCompare()).toBeTrue();
+    expect(component.canCompare()).toBe(true);
 
     component.setViewMode('compare');
     const [diff] = component.diffViews();
@@ -346,7 +349,7 @@ describe('ReportsVersionsModalComponent', () => {
     expect(component.diffViews()[0].original.language).toBe('xml');
 
     component.selectVersion(2);
-    expect(component.canCompare()).toBeFalse();
+    expect(component.canCompare()).toBe(false);
     expect(component.viewMode()).toBe('content');
     expect(component.diffViews()).toEqual([]);
   });
@@ -378,12 +381,14 @@ describe('ReportsVersionsModalComponent', () => {
       rows: [{ a: 1 }],
       summaries: [],
     };
-    service.runReportVersion.and.returnValue(of(run));
+    service.runReportVersion.mockReturnValue(of(run));
     await openWith(report(), { safra: '2025' });
 
     component.runPreview();
 
-    expect(service.runReportVersion).toHaveBeenCalledOnceWith('r1', 3, {
+    expect(service.runReportVersion).toHaveBeenCalledTimes(1);
+
+    expect(service.runReportVersion).toHaveBeenCalledWith('r1', 3, {
       params: { safra: 2025 },
       page: 0,
       size: 200,
@@ -413,7 +418,7 @@ describe('ReportsVersionsModalComponent', () => {
   }
 
   it('atualizar descarta a previa da mesma versao, que a IA pode ter regravado', async () => {
-    service.runReportVersion.and.returnValue(of(runResponse()));
+    service.runReportVersion.mockReturnValue(of(runResponse()));
     await openWith(report(), { safra: '2025' });
     component.runPreview();
     expect(component.preview()).not.toBeNull();
@@ -427,7 +432,7 @@ describe('ReportsVersionsModalComponent', () => {
 
   it('previa que chega depois de atualizar e ignorada', async () => {
     const pending = new Subject<ReportRunResponse>();
-    service.runReportVersion.and.returnValue(pending.asObservable());
+    service.runReportVersion.mockReturnValue(pending.asObservable());
     await openWith(report(), { safra: '2025' });
     component.runPreview();
 
@@ -436,14 +441,14 @@ describe('ReportsVersionsModalComponent', () => {
     pending.complete();
 
     expect(component.preview()).toBeNull();
-    expect(component.loadingPreview()).toBeFalse();
+    expect(component.loadingPreview()).toBe(false);
   });
 
   it('conteudo antigo que chega depois de atualizar nao entra no cache', async () => {
     const stale = new Subject<ReportVersion>();
     const fresh = fullVersion({ versionNumber: 3, status: 'DRAFT', sql: 'SELECT novo' });
     let calls = 0;
-    service.getReportVersion.and.callFake((_id: string, n: number) => {
+    service.getReportVersion.mockImplementation((_id: string, n: number) => {
       if (n !== 3) return of(contents[n]);
       calls++;
       return calls === 1 ? stale.asObservable() : of(fresh);
@@ -459,7 +464,7 @@ describe('ReportsVersionsModalComponent', () => {
 
   it('erro ao carregar outra versao nao aparece sobre a versao selecionada', async () => {
     const pending = new Subject<ReportVersion>();
-    service.getReportVersion.and.callFake((_id: string, n: number) =>
+    service.getReportVersion.mockImplementation((_id: string, n: number) =>
       n === 1 ? pending.asObservable() : of(contents[n]),
     );
     await openWith(report());
@@ -474,30 +479,26 @@ describe('ReportsVersionsModalComponent', () => {
   it('publicar fica bloqueado enquanto atualiza e envia a revisao que a pessoa viu', async () => {
     const pendingList = new Subject<ReportVersionSummary[]>();
     await openWith(report());
-    expect(component.canPublishNow()).toBeTrue();
+    expect(component.canPublishNow()).toBe(true);
 
-    service.listReportVersions.and.returnValue(pendingList.asObservable());
+    service.listReportVersions.mockReturnValue(pendingList.asObservable());
     component.loadVersions();
-    expect(component.canPublishNow()).toBeFalse();
-    spyOn(window, 'confirm').and.returnValue(true);
+    expect(component.canPublishNow()).toBe(false);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     component.publishSelected();
     expect(service.publishReportVersion).not.toHaveBeenCalled();
 
     pendingList.next(versions);
     pendingList.complete();
-    expect(component.canPublishNow()).toBeTrue();
-    service.publishReportVersion.and.returnValue(of(contents[3]));
+    expect(component.canPublishNow()).toBe(true);
+    service.publishReportVersion.mockReturnValue(of(contents[3]));
     component.publishSelected();
-    expect(service.publishReportVersion).toHaveBeenCalledOnceWith(
-      'r1',
-      3,
-      contents[3].revision,
-      '',
-    );
+    expect(service.publishReportVersion).toHaveBeenCalledTimes(1);
+    expect(service.publishReportVersion).toHaveBeenCalledWith('r1', 3, contents[3].revision, '');
   });
 
   it('falha ao carregar a publicada mostra erro na comparacao em vez de carregar para sempre', async () => {
-    service.getReportVersion.and.callFake((_id: string, n: number) =>
+    service.getReportVersion.mockImplementation((_id: string, n: number) =>
       n === 2 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(contents[n]),
     );
     await openWith(report());
@@ -505,18 +506,18 @@ describe('ReportsVersionsModalComponent', () => {
     component.setViewMode('compare');
 
     expect(component.compareError()).toContain('versão publicada 2');
-    expect(component.loadingCompare()).toBeFalse();
+    expect(component.loadingCompare()).toBe(false);
     expect(component.versionError()).toBe('');
 
     // Trocar de versao sem sair de Comparar tenta de novo e nao deixa o erro antigo na tela.
-    service.getReportVersion.and.callFake((_id: string, n: number) => of(contents[n]));
+    service.getReportVersion.mockImplementation((_id: string, n: number) => of(contents[n]));
     component.selectVersion(1);
     expect(component.compareError()).toBe('');
     expect(component.publishedVersion()?.versionNumber).toBe(2);
   });
 
   it('nao chama o backend quando a confirmacao e cancelada', async () => {
-    spyOn(window, 'confirm').and.returnValue(false);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
     await openWith(report());
 
     component.publishSelected();
@@ -527,14 +528,16 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('publica com nota, recarrega a lista e avisa a pagina', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.publishReportVersion.and.returnValue(of(contents[3]));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.publishReportVersion.mockReturnValue(of(contents[3]));
     await openWith(report());
     component.note.set('ok');
 
     component.publishSelected();
 
-    expect(service.publishReportVersion).toHaveBeenCalledOnceWith('r1', 3, 1700000000003, 'ok');
+    expect(service.publishReportVersion).toHaveBeenCalledTimes(1);
+
+    expect(service.publishReportVersion).toHaveBeenCalledWith('r1', 3, 1700000000003, 'ok');
     expect(service.listReportVersions).toHaveBeenCalledTimes(2);
     expect(component.note()).toBe('');
     expect(emitted).toEqual([
@@ -543,8 +546,8 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('em conflito (409) mostra erro e recarrega as versoes', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.publishReportVersion.and.returnValue(
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.publishReportVersion.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409 })),
     );
     await openWith(report());
@@ -558,17 +561,18 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('descarte com reportDeleted limpa o estado e avisa a pagina para remover o relatorio', async () => {
-    const confirmSpy = spyOn(window, 'confirm').and.returnValue(true);
-    service.discardReportVersion.and.returnValue(of({ reportDeleted: true }));
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.discardReportVersion.mockReturnValue(of({ reportDeleted: true }));
     await openWith(report({ draft: true, openDraftVersion: 3 }));
 
     component.discardSelected();
 
-    expect(confirmSpy.calls.mostRecent().args[0]).toContain('apaga o relatório');
-    expect(service.discardReportVersion).toHaveBeenCalledOnceWith('r1', 3);
+    expect(vi.mocked(confirmSpy).mock.lastCall![0]).toContain('apaga o relatório');
+    expect(service.discardReportVersion).toHaveBeenCalledTimes(1);
+    expect(service.discardReportVersion).toHaveBeenCalledWith('r1', 3);
     expect(emitted.length).toBe(1);
     expect(emitted[0]).toEqual(
-      jasmine.objectContaining({ reportId: 'r1', action: 'discard', reportDeleted: true }),
+      expect.objectContaining({ reportId: 'r1', action: 'discard', reportDeleted: true }),
     );
     expect(emitted[0].message).toContain('foi removido');
     expect(component.versions()).toEqual([]);
@@ -577,37 +581,38 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('descarte sem reportDeleted recarrega e seleciona a publicada', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.discardReportVersion.and.returnValue(of({ reportDeleted: false }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.discardReportVersion.mockReturnValue(of({ reportDeleted: false }));
     await openWith(report());
 
     component.discardSelected();
 
-    expect(emitted).toEqual([
-      jasmine.objectContaining({ action: 'discard', reportDeleted: false }),
-    ]);
+    expect(emitted).toEqual([expect.objectContaining({ action: 'discard', reportDeleted: false })]);
     expect(service.listReportVersions).toHaveBeenCalledTimes(2);
     expect(component.selectedNumber()).toBe(2);
   });
 
   it('restaura a versao substituida e seleciona a nova versao publicada', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.restoreReportVersion.and.returnValue(
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.restoreReportVersion.mockReturnValue(
       of(fullVersion({ versionNumber: 4, status: 'PUBLISHED' })),
     );
-    service.listReportVersions.and.returnValues(
-      of(versions),
-      of([summary({ versionNumber: 4, status: 'PUBLISHED' }), ...versions.slice(1)]),
-    );
+    service.listReportVersions
+      .mockReturnValueOnce(of(versions))
+      .mockReturnValueOnce(
+        of([summary({ versionNumber: 4, status: 'PUBLISHED' }), ...versions.slice(1)]),
+      );
     await openWith(report());
     component.selectVersion(1);
 
     component.restoreSelected();
 
-    expect(service.restoreReportVersion).toHaveBeenCalledOnceWith('r1', 1, '');
+    expect(service.restoreReportVersion).toHaveBeenCalledTimes(1);
+
+    expect(service.restoreReportVersion).toHaveBeenCalledWith('r1', 1, '');
     expect(component.selectedNumber()).toBe(4);
     expect(emitted[0]).toEqual(
-      jasmine.objectContaining({ action: 'restore', reportDeleted: false }),
+      expect.objectContaining({ action: 'restore', reportDeleted: false }),
     );
   });
 
@@ -617,8 +622,8 @@ describe('ReportsVersionsModalComponent', () => {
       summary({ versionNumber: 3, status: 'REPLACED_DRAFT', baseVersionNumber: 1 }),
       summary({ versionNumber: 2, status: 'PUBLISHED' }),
     ];
-    service.listReportVersions.and.returnValue(of(withReplaced));
-    service.getReportVersion.and.callFake((_id: string, n: number) =>
+    service.listReportVersions.mockReturnValue(of(withReplaced));
+    service.getReportVersion.mockImplementation((_id: string, n: number) =>
       of(fullVersion({ versionNumber: n })),
     );
     await openWith(report());
@@ -635,31 +640,29 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('retoma versao como rascunho, seleciona o novo rascunho e avisa a pagina', async () => {
-    const confirmSpy = spyOn(window, 'confirm').and.returnValue(true);
-    service.reuseReportVersion.and.returnValue(
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.reuseReportVersion.mockReturnValue(
       of(fullVersion({ versionNumber: 4, status: 'DRAFT' })),
     );
-    service.listReportVersions.and.returnValues(
-      of(versions),
-      of([
-        summary({ versionNumber: 4, status: 'DRAFT' }),
-        summary({ versionNumber: 3, status: 'REPLACED_DRAFT' }),
-        ...versions.slice(1),
-      ]),
-    );
+    service.listReportVersions
+      .mockReturnValueOnce(of(versions))
+      .mockReturnValueOnce(
+        of([
+          summary({ versionNumber: 4, status: 'DRAFT' }),
+          summary({ versionNumber: 3, status: 'REPLACED_DRAFT' }),
+          ...versions.slice(1),
+        ]),
+      );
     await openWith(report());
     component.selectVersion(1);
     component.note.set('voltando ao filtro antigo');
 
     component.reuseSelected();
 
-    expect(confirmSpy.calls.mostRecent().args[0]).toContain('vira histórico');
-    expect(confirmSpy.calls.mostRecent().args[0]).toContain('Nada é publicado');
-    expect(service.reuseReportVersion).toHaveBeenCalledOnceWith(
-      'r1',
-      1,
-      'voltando ao filtro antigo',
-    );
+    expect(vi.mocked(confirmSpy).mock.lastCall![0]).toContain('vira histórico');
+    expect(vi.mocked(confirmSpy).mock.lastCall![0]).toContain('Nada é publicado');
+    expect(service.reuseReportVersion).toHaveBeenCalledTimes(1);
+    expect(service.reuseReportVersion).toHaveBeenCalledWith('r1', 1, 'voltando ao filtro antigo');
     expect(component.selectedNumber()).toBe(4);
     expect(component.selectedSummary()?.status).toBe('DRAFT');
     expect(emitted).toEqual([
@@ -673,21 +676,21 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('nao retoma quando a confirmacao e cancelada ou a acao nao esta liberada', async () => {
-    const confirmSpy = spyOn(window, 'confirm').and.returnValue(false);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await openWith(report());
     component.selectVersion(1);
     component.reuseSelected();
     expect(service.reuseReportVersion).not.toHaveBeenCalled();
 
-    confirmSpy.calls.reset();
+    confirmSpy.mockClear();
     component.selectVersion(2);
     component.reuseSelected();
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 
   it('em 409 ao retomar avisa que ja e o rascunho aberto e recarrega', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.reuseReportVersion.and.returnValue(
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.reuseReportVersion.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409 })),
     );
     await openWith(report());
@@ -702,8 +705,8 @@ describe('ReportsVersionsModalComponent', () => {
   });
 
   it('mostra mensagem de permissao quando o backend responde 403', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    service.publishReportVersion.and.returnValue(
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    service.publishReportVersion.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 403 })),
     );
     await openWith(report());

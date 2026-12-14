@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes } from '@angular/router';
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { of } from 'rxjs';
 import { App } from './app';
 import { AuthService } from './services/auth.service';
@@ -10,6 +10,7 @@ import { AppButtonComponent } from './components/shared/app-button/app-button.co
 @Component({
   standalone: true,
   imports: [AppButtonComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-button class="page-btn" icon="grid_on">Excel</app-button>`,
 })
 class PageWithButton {}
@@ -28,7 +29,7 @@ function fakeAuth(options: { loggedIn: boolean; admin?: boolean; permissions?: s
     isAdmin: () => !!options.admin,
     hasPermission: (p: string) => (options.permissions ?? []).includes(p),
     bootstrapSession: () => of(undefined),
-    logout: jasmine.createSpy('logout').and.returnValue(of(undefined)),
+    logout: vi.fn().mockName('logout').mockReturnValue(of(undefined)),
   };
 }
 
@@ -118,7 +119,7 @@ describe('App (shell)', () => {
   it('Sair chama o logout e volta para o login', () => {
     const auth = fakeAuth({ loggedIn: true });
     const { el } = render(auth);
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const sair = Array.from(el.querySelectorAll<HTMLButtonElement>('.side-footer button')).find(
       (b) => b.textContent?.includes('Sair'),
     );
@@ -135,7 +136,7 @@ describe('App (shell)', () => {
     expect(button().getAttribute('aria-label')).toBe('Usar tema escuro');
     button().click();
     fixture.detectChanges();
-    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBeTrue();
+    expect(document.body.classList.contains(DARK_THEME_CLASS)).toBe(true);
     expect(button().getAttribute('aria-label')).toBe('Usar tema claro');
   });
 
@@ -154,7 +155,7 @@ describe('App (shell)', () => {
 
   it('a rota atual marca o item do menu como ativo', () => {
     const { fixture, el } = render(fakeAuth({ loggedIn: true }));
-    spyOnProperty(TestBed.inject(Router), 'url', 'get').and.returnValue('/reports');
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/reports');
     fixture.detectChanges();
     const active = el.querySelector('.side-menu app-button.nav-btn.active .app-btn__label');
     expect(active?.textContent?.trim()).toBe('Relatórios');

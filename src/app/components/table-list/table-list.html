@@ -8,30 +8,33 @@
         placeholder="Buscar tabela..."
         [(ngModel)]="searchTerm"
         class="search-box"
-      />
+        />
     </div>
 
     <div class="scroll-y">
-      <ul class="table-list" *ngIf="filteredTables.length; else empty">
-        <li
-          *ngFor="let t of filteredTables"
-          (click)="selectTable(t)"
-          [class.selected]="t === selectedTable">
-          {{ t }}
-        </li>
-      </ul>
-      <ng-template #empty>
+      @if (filteredTables.length) {
+        <ul class="table-list">
+          @for (t of filteredTables; track t) {
+            <li
+              (click)="selectTable(t)"
+              [class.selected]="t === selectedTable">
+              {{ t }}
+            </li>
+          }
+        </ul>
+      } @else {
         <small class="muted">Nenhuma tabela encontrada.</small>
-      </ng-template>
+      }
     </div>
   </aside>
 
   <section class="content">
-  <app-table-details
-  *ngIf="selectedTable"
-  [schema]="schema"
-  [table]="selectedTable"
-  (navigateToTable)="selectTable($event)">
-</app-table-details>
+    @if (selectedTable) {
+      <app-table-details
+        [schema]="schema"
+        [table]="selectedTable"
+        (navigateToTable)="selectTable($event)">
+      </app-table-details>
+    }
   </section>
 </div>

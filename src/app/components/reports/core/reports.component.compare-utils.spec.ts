@@ -33,7 +33,7 @@ describe('reports.component.compare-utils', () => {
       },
     };
     const classes = compareCellDiffClass(item, 'total');
-    expect(classes['diff-cell--changed']).toBeTrue();
-    expect(classes['diff-cell--missing']).toBeTrue();
+    expect(classes['diff-cell--changed']).toBe(true);
+    expect(classes['diff-cell--missing']).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MultiSelectOption, ReportsMultiSelectComponent } from '../../controls/multi-select/reports-multi-select.component';
 
@@ -11,8 +11,9 @@ export type CompareToleranceRow = {
 @Component({
   selector: 'app-reports-compare-tolerances',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReportsMultiSelectComponent],
+  imports: [FormsModule, ReportsMultiSelectComponent],
   templateUrl: './reports-compare-tolerances.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './reports-compare-tolerances.component.css',
 })
 export class ReportsCompareTolerancesComponent {

@@ -1,5 +1,5 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, HostListener, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatCardModule } from '@angular/material/card';
@@ -39,7 +39,6 @@ const REPORT_DRAFT_SQL_KEY = 'dbi.reports.pending_sql';
   selector: 'app-query-runner',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     MatProgressBarModule,
     MatCardModule,
@@ -48,9 +47,10 @@ const REPORT_DRAFT_SQL_KEY = 'dbi.reports.pending_sql';
     MatDialogModule,
     MatIconModule,
     AppButtonComponent,
-    ResultTableComponent,
-  ],
+    ResultTableComponent
+],
   templateUrl: './query-runner.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./query-runner.css'],
 })
 export class QueryRunnerComponent
@@ -65,7 +65,7 @@ export class QueryRunnerComponent
     theme: 'dbi-sql-dark',
     automaticLayout: true,
     minimap: { enabled: false },
-    wordWrap: 'on',
+    wordWrap: 'on' as const,
     fontSize: 14,
     readOnly: false,
   };

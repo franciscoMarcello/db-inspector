@@ -1,4 +1,5 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import type { Mock } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
@@ -13,13 +14,13 @@ import {
   resolveRelativeDate,
 } from './email-schedule-dialog';
 
-const listSchedulableReports = jasmine.createSpy('listSchedulableReports');
+const listSchedulableReports = vi.fn().mockName('listSchedulableReports');
 
 function create(data: Partial<EmailScheduleData>, permissions: string[] = [], admin = false) {
   TestBed.configureTestingModule({
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: { sql: '', forceSchedule: true, ...data } },
-      { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+      { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
       { provide: DbInspectorService, useValue: {} },
       { provide: ReportService, useValue: { listSchedulableReports } },
       {
@@ -31,20 +32,20 @@ function create(data: Partial<EmailScheduleData>, permissions: string[] = [], ad
       },
     ],
   });
-  listSchedulableReports.calls.reset();
-  listSchedulableReports.and.returnValue(of([]));
+  listSchedulableReports.mockClear();
+  listSchedulableReports.mockReturnValue(of([]));
   return TestBed.createComponent(EmailScheduleDialogComponent).componentInstance;
 }
 
 describe('EmailScheduleDialogComponent', () => {
   it('Relatorio exige REPORT_RUN e REPORT_READ (ou admin)', () => {
-    expect(create({}).canRunReports).toBeFalse();
+    expect(create({}).canRunReports).toBe(false);
     TestBed.resetTestingModule();
-    expect(create({}, ['REPORT_RUN']).canRunReports).toBeFalse();
+    expect(create({}, ['REPORT_RUN']).canRunReports).toBe(false);
     TestBed.resetTestingModule();
-    expect(create({}, ['REPORT_RUN', 'REPORT_READ']).canRunReports).toBeTrue();
+    expect(create({}, ['REPORT_RUN', 'REPORT_READ']).canRunReports).toBe(true);
     TestBed.resetTestingModule();
-    expect(create({}, [], true).canRunReports).toBeTrue();
+    expect(create({}, [], true).canRunReports).toBe(true);
   });
 
   it('o seletor de relatorios so carrega com origem Relatorio e permissao', () => {
@@ -64,19 +65,19 @@ describe('EmailScheduleDialogComponent', () => {
   });
 
   it('enviar teste exige EMAIL_TEST', () => {
-    expect(create({}).canTest).toBeFalse();
+    expect(create({}).canTest).toBe(false);
     TestBed.resetTestingModule();
-    expect(create({}, ['EMAIL_TEST']).canTest).toBeTrue();
+    expect(create({}, ['EMAIL_TEST']).canTest).toBe(true);
   });
 
   it('query runner: recorrente so com EMAIL_SCHEDULE_WRITE (ou admin); sem ela fica imediato', () => {
     const noPerm = create({ forceSchedule: false, days: ['mon'] }, ['EMAIL_SEND']);
-    expect(noPerm.canSchedule).toBeFalse();
-    expect(noPerm.scheduleEnabled).toBeFalse();
+    expect(noPerm.canSchedule).toBe(false);
+    expect(noPerm.scheduleEnabled).toBe(false);
     TestBed.resetTestingModule();
-    expect(create({ forceSchedule: false }, ['EMAIL_SCHEDULE_WRITE']).canSchedule).toBeTrue();
+    expect(create({ forceSchedule: false }, ['EMAIL_SCHEDULE_WRITE']).canSchedule).toBe(true);
     TestBed.resetTestingModule();
-    expect(create({ forceSchedule: false }, [], true).canSchedule).toBeTrue();
+    expect(create({ forceSchedule: false }, [], true).canSchedule).toBe(true);
   });
 
   const legacy = {
@@ -92,18 +93,18 @@ describe('EmailScheduleDialogComponent', () => {
 
   it('agendamento legado nao troca de origem sozinho e bloqueia salvar ate escolher', () => {
     const dialog = create(legacy, reportPerms);
-    expect(dialog.legacyPdf).toBeTrue();
+    expect(dialog.legacyPdf).toBe(true);
     expect(dialog.source).toBe('SQL');
-    expect(dialog.canSave).toBeFalse();
+    expect(dialog.canSave).toBe(false);
   });
 
   it('legado: manter SQL libera salvar, sem reportId e com pdfMode scheduled_sql', () => {
     const dialog = create(legacy, reportPerms);
     dialog.chooseLegacy('keepSql');
-    expect(dialog.canSave).toBeTrue();
-    const close = TestBed.inject(MatDialogRef).close as jasmine.Spy;
+    expect(dialog.canSave).toBe(true);
+    const close = TestBed.inject(MatDialogRef).close as Mock;
     dialog.save();
-    const payload = buildSchedulePayload(close.calls.mostRecent().args[0]);
+    const payload = buildSchedulePayload(vi.mocked(close).mock.lastCall![0]);
     expect(payload.source).toBe('SQL');
     expect(payload.reportId).toBeUndefined();
     expect(payload.pdfMode).toBe('scheduled_sql');
@@ -125,45 +126,46 @@ describe('EmailScheduleDialogComponent', () => {
   });
 
   it('dialog fica aberto e mostra o erro do backend quando salvar falha', () => {
-    const save = jasmine
-      .createSpy('save')
-      .and.returnValue(
+    const save = vi
+      .fn()
+      .mockName('save')
+      .mockReturnValue(
         throwError(() => ({ error: { message: 'Relatorio arquivado nao pode ser agendado' } })),
       );
     const dialog = create({ sql: 'select 1', to: 'a@gruporovema.com.br', subject: 's', save });
-    const close = TestBed.inject(MatDialogRef).close as jasmine.Spy;
+    const close = TestBed.inject(MatDialogRef).close as Mock;
     dialog.save();
     expect(save).toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
     expect(dialog.saveError).toBe('Relatorio arquivado nao pode ser agendado');
-    expect(dialog.saving).toBeFalse();
+    expect(dialog.saving).toBe(false);
     expect(dialog.sql).toBe('select 1');
   });
 
   it('dialog fecha somente apos o sucesso da API', () => {
-    const save = jasmine.createSpy('save').and.returnValue(of({}));
+    const save = vi.fn().mockName('save').mockReturnValue(of({}));
     const dialog = create({ sql: 'select 1', to: 'a@gruporovema.com.br', subject: 's', save });
-    const close = TestBed.inject(MatDialogRef).close as jasmine.Spy;
+    const close = TestBed.inject(MatDialogRef).close as Mock;
     dialog.save();
     expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('nao fecha enquanto salva e volta a fechar depois do erro', () => {
     const pending = new Subject<unknown>();
-    const save = jasmine.createSpy('save').and.returnValue(pending);
+    const save = vi.fn().mockName('save').mockReturnValue(pending);
     const dialog = create({ sql: 'select 1', to: 'a@gruporovema.com.br', subject: 's', save });
     const ref = TestBed.inject(MatDialogRef) as unknown as {
-      close: jasmine.Spy;
+      close: Mock;
       disableClose: boolean;
     };
     dialog.save();
-    expect(dialog.saving).toBeTrue();
-    expect(ref.disableClose).toBeTrue();
+    expect(dialog.saving).toBe(true);
+    expect(ref.disableClose).toBe(true);
     dialog.cancel();
     expect(ref.close).not.toHaveBeenCalled();
 
     pending.error({ error: { message: 'erro' } });
-    expect(ref.disableClose).toBeFalse();
+    expect(ref.disableClose).toBe(false);
     dialog.cancel();
     expect(ref.close).toHaveBeenCalledTimes(1);
   });
@@ -171,7 +173,7 @@ describe('EmailScheduleDialogComponent', () => {
   it('SQL com PDF nao vira Relatorio quando nao ha reportId', () => {
     const dialog = create({ attachPdf: true, pdfMode: 'report', to: 'a@gruporovema.com.br' });
     expect(dialog.source).toBe('SQL');
-    expect(dialog.legacyPdf).toBeFalse();
+    expect(dialog.legacyPdf).toBe(false);
   });
 });
 
@@ -206,8 +208,8 @@ describe('payload de fonte SQL', () => {
 
 describe('isGrupoEmail', () => {
   it('aceita o dominio e subdominios', () => {
-    expect(isGrupoEmail('a.b@gruporovema.com.br')).toBeTrue();
-    expect(isGrupoEmail('a@csc.gruporovema.com.br')).toBeTrue();
+    expect(isGrupoEmail('a.b@gruporovema.com.br')).toBe(true);
+    expect(isGrupoEmail('a@csc.gruporovema.com.br')).toBe(true);
   });
 
   it('rejeita casos invalidos', () => {
@@ -222,7 +224,7 @@ describe('isGrupoEmail', () => {
       'a@outro.com',
       '',
     ]) {
-      expect(isGrupoEmail(bad)).withContext(bad).toBeFalse();
+      expect(isGrupoEmail(bad), bad).toBe(false);
     }
   });
 
@@ -278,7 +280,7 @@ describe('reportParams com variaveis multiplas', () => {
           provide: MAT_DIALOG_DATA,
           useValue: { sql: '', forceSchedule: true, source: 'REPORT', reportId: 'r', ...data },
         },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: DbInspectorService, useValue: {} },
         {
           provide: ReportService,
@@ -338,6 +340,12 @@ describe('reportParams com variaveis multiplas', () => {
 });
 
 describe('opcoes de variaveis do relatorio', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ advanceTimeDelta: 1, shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const variables = [
     {
       key: 'fazenda',
@@ -369,11 +377,11 @@ describe('opcoes de variaveis do relatorio', () => {
       orderIndex: 2,
     },
   ];
-  const listVariableOptions = jasmine.createSpy('listVariableOptions');
+  const listVariableOptions = vi.fn().mockName('listVariableOptions');
 
   function setup(data: Partial<EmailScheduleData> = {}) {
-    listVariableOptions.calls.reset();
-    listVariableOptions.and.callFake((_id: string, key: string) =>
+    listVariableOptions.mockClear();
+    listVariableOptions.mockImplementation((_id: string, key: string) =>
       of([{ valor: `${key}-1`, descricao: `Opcao ${key}` }]),
     );
     TestBed.configureTestingModule({
@@ -382,7 +390,7 @@ describe('opcoes de variaveis do relatorio', () => {
           provide: MAT_DIALOG_DATA,
           useValue: { sql: '', forceSchedule: true, source: 'REPORT', ...data },
         },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: DbInspectorService, useValue: {} },
         {
           provide: ReportService,
@@ -409,15 +417,17 @@ describe('opcoes de variaveis do relatorio', () => {
   it('recarrega so as listas afetadas, com valores atuais (data relativa vira ISO)', () => {
     const dialog = setup();
     dialog.onReportChange('r1');
-    listVariableOptions.calls.reset();
+    listVariableOptions.mockClear();
     dialog.multiParams['fazenda'] = ['5', '6'];
     dialog.reportParams['ini'] = '@hoje';
     dialog.reloadOptions();
-    const byKey = Object.fromEntries(listVariableOptions.calls.allArgs().map((a) => [a[1], a[2]]));
+    const byKey = Object.fromEntries(
+      vi.mocked(listVariableOptions).mock.calls.map((a) => [a[1], a[2]]),
+    );
     expect(Object.keys(byKey)).toEqual(['fazenda', 'talhao']);
     expect(byKey['talhao']).toEqual({ fazenda: ['5', '6'], ini: resolveRelativeDate('@hoje') });
     expect(byKey['fazenda']).toEqual({ ini: resolveRelativeDate('@hoje') });
-    listVariableOptions.calls.reset();
+    listVariableOptions.mockClear();
     dialog.reloadOptions();
     expect(listVariableOptions).not.toHaveBeenCalled();
   });
@@ -477,16 +487,27 @@ describe('opcoes de variaveis do relatorio', () => {
   });
 
   describe('respostas assincronas controladas', () => {
-    type Req = { key: string; params: any; subject: Subject<any> };
+    type Req = {
+      key: string;
+      params: any;
+      subject: Subject<any>;
+    };
     let reqs: Req[];
     const talhaoReqs = () => reqs.filter((r) => r.key === 'talhao');
     // Testes de salvar trocam o tipo da variavel compartilhada.
-    afterEach(() => ((variables[1] as { type: string }).type = 'string'));
+    afterEach(
+      () =>
+        ((
+          variables[1] as {
+            type: string;
+          }
+        ).type = 'string'),
+    );
 
     function setupAsync() {
       const dialog = setup();
       reqs = [];
-      listVariableOptions.and.callFake((_id: string, key: string, params: any) => {
+      listVariableOptions.mockImplementation((_id: string, key: string, params: any) => {
         const subject = new Subject<any>();
         reqs.push({ key, params, subject });
         return subject;
@@ -504,26 +525,26 @@ describe('opcoes de variaveis do relatorio', () => {
       dialog.multiParams['fazenda'] = ['A'];
       dialog.reloadOptions();
       const [, a1, b, a2] = talhaoReqs();
-      expect(a1.subject.observed).toBeFalse();
-      expect(b.subject.observed).toBeFalse();
-      expect(a2.subject.observed).toBeTrue();
+      expect(a1.subject.observed).toBe(false);
+      expect(b.subject.observed).toBe(false);
+      expect(a2.subject.observed).toBe(true);
       a1.subject.next([{ valor: 'velho', descricao: 'velho' }]);
       b.subject.next([{ valor: 'b', descricao: 'B' }]);
-      expect(dialog.optionsLoading['talhao']).toBeTrue();
+      expect(dialog.optionsLoading['talhao']).toBe(true);
       a2.subject.next([{ valor: 'a', descricao: 'A' }]);
       expect(dialog.optionsByKey['talhao']).toEqual([{ value: 'a', label: 'A' }]);
-      expect(dialog.optionsLoading['talhao']).toBeFalse();
+      expect(dialog.optionsLoading['talhao']).toBe(false);
     });
 
     it('falha mostra erro, nao guarda a assinatura e "Tentar novamente" busca de novo', () => {
       const dialog = setupAsync();
       const before = talhaoReqs().length;
       talhaoReqs()[0].subject.error(new Error('x'));
-      expect(dialog.optionsError['talhao']).toBeTrue();
-      expect(dialog.optionsLoading['talhao']).toBeFalse();
+      expect(dialog.optionsError['talhao']).toBe(true);
+      expect(dialog.optionsLoading['talhao']).toBe(false);
       dialog.retryOptions('talhao');
       expect(talhaoReqs().length).toBe(before + 1);
-      expect(dialog.optionsError['talhao']).toBeFalse();
+      expect(dialog.optionsError['talhao']).toBe(false);
       talhaoReqs()[before].subject.next([{ valor: 't', descricao: 'T' }]);
       expect(dialog.optionsByKey['talhao']).toEqual([{ value: 't', label: 'T' }]);
     });
@@ -539,30 +560,30 @@ describe('opcoes de variaveis do relatorio', () => {
       const dialog = setupAsync();
       const full = Array.from({ length: 100 }, (_, i) => ({ valor: `v${i}`, descricao: `V${i}` }));
       talhaoReqs()[0].subject.next(full);
-      expect(dialog.optionsTruncated['talhao']).toBeTrue();
+      expect(dialog.optionsTruncated['talhao']).toBe(true);
       dialog.manualDraft['talhao'] = ' v101 ';
       dialog.addManualValue(dialog['reportVariables'].find((v) => v.key === 'talhao')!);
       expect(dialog.reportParams['talhao']).toBe('v101');
       expect(dialog.optionsByKey['talhao'][0]).toEqual({ value: 'v101', label: 'v101' });
-      expect(reqs.find((r) => r.key === 'fazenda')!.subject.observed).toBeTrue();
+      expect(reqs.find((r) => r.key === 'fazenda')!.subject.observed).toBe(true);
       dialog.ngOnDestroy();
-      expect(reqs.some((r) => r.subject.observed)).toBeFalse();
+      expect(reqs.some((r) => r.subject.observed)).toBe(false);
     });
-    it('lista fica invalidada durante o debounce e apos falha (valor salvo segue selecionado)', fakeAsync(() => {
+    it('lista fica invalidada durante o debounce e apos falha (valor salvo segue selecionado)', async () => {
       const dialog = setupAsync();
       dialog.reportParams['talhao'] = 'salvo';
       talhaoReqs()[0].subject.next([{ valor: 'velho', descricao: 'Velho' }]);
       dialog.multiParams['fazenda'] = ['A'];
       dialog.ngDoCheck();
       const n = talhaoReqs().length;
-      expect(dialog.optionsLoading['talhao']).toBeTrue();
+      expect(dialog.optionsLoading['talhao']).toBe(true);
       expect(dialog.optionsByKey['talhao']).toEqual([{ value: 'salvo', label: 'salvo' }]);
-      tick(300);
+      await vi.advanceTimersByTimeAsync(300);
       expect(talhaoReqs().length).toBe(n + 1);
       talhaoReqs()[n].subject.error(new Error('x'));
-      expect(dialog.optionsError['talhao']).toBeTrue();
+      expect(dialog.optionsError['talhao']).toBe(true);
       expect(dialog.optionsByKey['talhao']).toEqual([{ value: 'salvo', label: 'salvo' }]);
-    }));
+    });
 
     it('formatos manuais: invalidos recusados e validos canonicalizados', () => {
       const bad = (t: any, v: string) => canonicalManualValue(t, v, 'X').error;
@@ -614,7 +635,7 @@ describe('opcoes de variaveis do relatorio', () => {
       talhaoReqs()
         .pop()!
         .subject.next([{ valor: '1', descricao: '1' }]);
-      expect(dialog.optionsTruncated['talhao']).toBeFalse();
+      expect(dialog.optionsTruncated['talhao']).toBe(false);
       expect(dialog.manualDraft['talhao']).toBe('');
       expect(dialog.manualError['talhao']).toBe('');
       dialog.save();
@@ -630,7 +651,7 @@ describe('opcoes de variaveis do relatorio', () => {
       dialog.multiParams['fazenda'] = ['A'];
       dialog.ngDoCheck();
       expect(dialog.manualDraft['talhao']).toBe('abc');
-      expect(dialog.optionsTruncated['talhao']).toBeTrue();
+      expect(dialog.optionsTruncated['talhao']).toBe(true);
       dialog.reloadOptions();
       talhaoReqs().pop()!.subject.next(full());
       expect(dialog.manualDraft['talhao']).toBe('abc');
@@ -659,14 +680,14 @@ describe('opcoes de variaveis do relatorio', () => {
 
   it('destruir antes dos relatorios carregarem nao dispara requisicoes de opcoes', () => {
     const reports$ = new Subject<any[]>();
-    const spy = jasmine.createSpy('listVariableOptions').and.returnValue(of([]));
+    const spy = vi.fn().mockName('listVariableOptions').mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
         {
           provide: MAT_DIALOG_DATA,
           useValue: { sql: '', forceSchedule: true, source: 'REPORT', reportId: 'r1' },
         },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: DbInspectorService, useValue: {} },
         {
           provide: ReportService,
@@ -677,7 +698,7 @@ describe('opcoes de variaveis do relatorio', () => {
     });
     const dialog = TestBed.createComponent(EmailScheduleDialogComponent).componentInstance;
     dialog.ngOnDestroy();
-    expect(reports$.observed).toBeFalse();
+    expect(reports$.observed).toBe(false);
     reports$.next([{ id: 'r1', name: 'R', variables }]);
     dialog.reloadOptions();
     expect(spy).not.toHaveBeenCalled();

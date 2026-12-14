@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -7,7 +8,7 @@ import { ReportsAiManualModalComponent } from './reports-ai-manual-modal.compone
 describe('ReportsAiManualModalComponent', () => {
   let fixture: ComponentFixture<ReportsAiManualModalComponent>;
   let component: ReportsAiManualModalComponent;
-  let service: jasmine.SpyObj<ReportService>;
+  let service: MockedObject<ReportService>;
 
   function toggleInstructions(): void {
     const details = (fixture.nativeElement as HTMLElement).querySelector('details');
@@ -18,7 +19,9 @@ describe('ReportsAiManualModalComponent', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<ReportService>('ReportService', ['getAiInstructions']);
+    service = {
+      getAiInstructions: vi.fn().mockName('ReportService.getAiInstructions'),
+    } as unknown as MockedObject<ReportService>;
     await TestBed.configureTestingModule({
       imports: [ReportsAiManualModalComponent],
       providers: [{ provide: ReportService, useValue: service }],
@@ -39,7 +42,7 @@ describe('ReportsAiManualModalComponent', () => {
   });
 
   it('carrega as instrucoes uma vez ao abrir a secao e mostra como texto', () => {
-    service.getAiInstructions.and.returnValue(of('# AGENTS.md\n- use rascunhos'));
+    service.getAiInstructions.mockReturnValue(of('# AGENTS.md\n- use rascunhos'));
     toggleInstructions();
     toggleInstructions();
 
@@ -49,10 +52,9 @@ describe('ReportsAiManualModalComponent', () => {
   });
 
   it('mostra erro e permite tentar de novo', () => {
-    service.getAiInstructions.and.returnValues(
-      throwError(() => new HttpErrorResponse({ status: 500 })),
-      of('ok'),
-    );
+    service.getAiInstructions
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValueOnce(of('ok'));
     toggleInstructions();
     expect(component.instructionsError()).toContain('Falha ao carregar');
 
@@ -62,7 +64,7 @@ describe('ReportsAiManualModalComponent', () => {
   });
 
   it('avisa o pai para abrir os tokens', () => {
-    const spy = jasmine.createSpy('openTokens');
+    const spy = vi.fn().mockName('openTokens');
     component.openTokens.subscribe(spy);
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('button'),

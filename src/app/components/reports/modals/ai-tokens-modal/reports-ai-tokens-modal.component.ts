@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -163,6 +164,7 @@ export function validateAiTokenForm(
   standalone: true,
   imports: [NgClass, FormsModule, AppButtonComponent],
   templateUrl: './reports-ai-tokens-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../../reports-page/reports.component.modals.css'],
 })
 export class ReportsAiTokensModalComponent {

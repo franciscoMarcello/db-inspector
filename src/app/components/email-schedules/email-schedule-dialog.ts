@@ -1,4 +1,4 @@
-import { Component, DoCheck, Inject, OnDestroy } from '@angular/core';
+import { Component, DoCheck, Inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
@@ -283,6 +283,7 @@ const DAYS = [
     ReportsMultiSelectComponent,
   ],
   templateUrl: './email-schedule-dialog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./email-schedule-dialog.css'],
 })
 export class EmailScheduleDialogComponent implements DoCheck, OnDestroy {

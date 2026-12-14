@@ -1,4 +1,9 @@
-import { buildVariablesMap, expandSqlVariables, extractSqlVariables, stripSqlComments } from './query-runner.sql-utils';
+import {
+  buildVariablesMap,
+  expandSqlVariables,
+  extractSqlVariables,
+  stripSqlComments,
+} from './query-runner.sql-utils';
 
 describe('query-runner.sql-utils', () => {
   it('remove comentarios sem quebrar strings', () => {
@@ -15,7 +20,7 @@ describe('query-runner.sql-utils', () => {
   });
 
   it('expande variaveis com escape', () => {
-    const sql = "select :name as n, :qty as q";
+    const sql = 'select :name as n, :qty as q';
     const out = expandSqlVariables(sql, { name: "O'Hara", qty: 2 });
     expect(out).toContain("'O''Hara'");
     expect(out).toContain('2');
@@ -29,8 +34,8 @@ describe('query-runner.sql-utils', () => {
       s: 'abc',
     });
     expect(map['n']).toBe(10);
-    expect(map['b']).toBeTrue();
-    expect(map['d'] instanceof Date).toBeTrue();
+    expect(map['b']).toBe(true);
+    expect(map['d'] instanceof Date).toBe(true);
     expect(map['s']).toBe('abc');
   });
 });

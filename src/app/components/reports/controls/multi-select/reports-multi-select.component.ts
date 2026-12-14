@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import {
   Component,
   ElementRef,
@@ -8,6 +8,7 @@ import {
   OnChanges,
   Output,
   inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -19,8 +20,9 @@ export type MultiSelectOption = {
 @Component({
   selector: 'app-reports-multi-select',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   templateUrl: './reports-multi-select.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./reports-multi-select.component.css'],
 })
 export class ReportsMultiSelectComponent implements OnChanges {

@@ -13,7 +13,7 @@ export interface QueryRunnerEditorHost {
 export type QueryEditor = {
   getValue: () => string;
   setValue: (value: string) => void;
-  restoreViewState: (state: unknown) => void;
+  restoreViewState(state: unknown): void;
   focus: () => void;
   addCommand: (keybinding: number, handler: () => void) => void;
   onDidChangeModelContent: (listener: () => void) => void;
@@ -21,8 +21,8 @@ export type QueryEditor = {
   getPosition?: () => { lineNumber?: number; column?: number } | null;
   saveViewState?: () => unknown;
   getSelection?: () => unknown;
-  getModel?: () => { getFullModelRange?: () => unknown } | undefined;
-  executeEdits: (source: string, edits: Array<{ range: unknown; text: string }>) => void;
+  getModel?: () => { getFullModelRange?: () => unknown } | null | undefined;
+  executeEdits(source: string, edits: Array<{ range: unknown; text: string | null }>): void;
 };
 
 export class QueryRunnerEditorLogic {

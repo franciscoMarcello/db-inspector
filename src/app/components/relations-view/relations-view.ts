@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, JsonPipe } from '@angular/common';
 import { DbInspectorService } from '../../services/db-inspector.service';
 
@@ -7,6 +7,7 @@ import { DbInspectorService } from '../../services/db-inspector.service';
   standalone: true,
   imports: [CommonModule, JsonPipe],
   templateUrl: './relations-view.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./relations-view.css']
 })
 export class RelationsViewComponent implements OnChanges {

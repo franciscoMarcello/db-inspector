@@ -7,8 +7,8 @@ import {
 
 describe('report.service.normalizers', () => {
   it('le flag ACL por aliases', () => {
-    expect(extractAclFlag({ can_view: 1 }, 'view')).toBeTrue();
-    expect(extractAclFlag({ permissions: { run: 'false' } }, 'run')).toBeFalse();
+    expect(extractAclFlag({ can_view: 1 }, 'view')).toBe(true);
+    expect(extractAclFlag({ permissions: { run: 'false' } }, 'run')).toBe(false);
   });
 
   it('normaliza colunas e merge', () => {

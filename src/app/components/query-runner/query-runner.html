@@ -1,145 +1,155 @@
 <h3>Executar SQL</h3>
 <div class="runner-layout" [class.snippets-hidden]="snippetsCollapsed">
-  <aside class="snippets-panel" *ngIf="!snippetsCollapsed">
-    <div class="fav-bar ui-card ui-section">
-      <div class="fav-left">
-        <div class="fav-left-main">
-          <strong>Snippets</strong>
-          <input
-            class="ui-input"
-            type="text"
-            placeholder="Filtrar..."
-            [(ngModel)]="snippetFilter"
-            [ngModelOptions]="{ standalone: true }"
-          />
-        </div>
-      </div>
-
-      <div class="folder-bar">
-        <span class="panel-label">Pastas</span>
-        <button
-          class="chip folder-chip"
-          [class.active]="selectedFolder === null"
-          (click)="selectFolder(null)"
-        >
-          <mat-icon aria-hidden="true">folder_special</mat-icon>
-          Todas as pastas ({{ folderCount(null) }})
-        </button>
-        <button
-          class="chip folder-chip"
-          *ngFor="let folder of folders; trackBy: trackFolder"
-          [class.active]="selectedFolder === folder"
-          (click)="selectFolder(folder)"
-        >
-          <mat-icon aria-hidden="true">folder</mat-icon>
-          {{ folderLabel(folder) }} ({{ folderCount(folder) }})
-        </button>
-        <button class="link small" (click)="createFolder()">+ nova pasta</button>
-      </div>
-
-      <div class="fav-row">
-        <span class="panel-label">Snippets</span>
-        <ng-container *ngIf="filteredSnippets.length; else noSnips">
-          <div class="fav-chips">
-            <div
-              class="snippet-item"
-              *ngFor="let s of filteredSnippets; trackBy: trackSnippetId"
-            >
-              <button
-                class="chip chip-snippet-main"
-                (click)="loadSnippet(s.id)"
-                (dragstart)="onSnippetDragStart($event, s.id)"
-                draggable="true"
-                [class.active]="s.id === selectedSnippetId"
-                title="{{ snippetPreview(s) }}"
-              >
-                <mat-icon aria-hidden="true">description</mat-icon>
-                <span class="snippet-name">{{ s.name }}</span>
-              </button>
-              <div class="snippet-menu-wrap">
-                <button class="snippet-more" type="button" title="Ações" (click)="toggleSnippetMenu($event, s.id)">
-                  ⋮
-                </button>
-                <div class="snippet-menu" *ngIf="snippetMenuOpenId === s.id">
-                  <button type="button" (click)="renameSnippetFromMenu(s.id)">Renomear</button>
-                  <button type="button" (click)="duplicateSnippet(s.id)">Duplicar</button>
-                  <button type="button" (click)="moveSnippetFromMenu(s.id)">Mover</button>
-                  <button type="button" class="danger" (click)="deleteSnippetFromMenu(s.id)">Excluir</button>
-                </div>
-              </div>
-            </div>
+  @if (!snippetsCollapsed) {
+    <aside class="snippets-panel">
+      <div class="fav-bar ui-card ui-section">
+        <div class="fav-left">
+          <div class="fav-left-main">
+            <strong>Snippets</strong>
+            <input
+              class="ui-input"
+              type="text"
+              placeholder="Filtrar..."
+              [(ngModel)]="snippetFilter"
+              [ngModelOptions]="{ standalone: true }"
+              />
           </div>
-        </ng-container>
-
-        <div class="fav-actions">
-          <button class="link" (click)="saveCurrentAsSnippet()">novo snippet (Ctrl+S)</button>
-          <button class="link" (click)="exportSnippets()" [disabled]="!snippets.length">exportar</button>
-          <button class="link" (click)="importSnippets()">importar</button>
+        </div>
+        <div class="folder-bar">
+          <span class="panel-label">Pastas</span>
+          <button
+            class="chip folder-chip"
+            [class.active]="selectedFolder === null"
+            (click)="selectFolder(null)"
+            >
+            <mat-icon aria-hidden="true">folder_special</mat-icon>
+            Todas as pastas ({{ folderCount(null) }})
+          </button>
+          @for (folder of folders; track trackFolder($index, folder)) {
+            <button
+              class="chip folder-chip"
+              [class.active]="selectedFolder === folder"
+              (click)="selectFolder(folder)"
+              >
+              <mat-icon aria-hidden="true">folder</mat-icon>
+              {{ folderLabel(folder) }} ({{ folderCount(folder) }})
+            </button>
+          }
+          <button class="link small" (click)="createFolder()">+ nova pasta</button>
+        </div>
+        <div class="fav-row">
+          <span class="panel-label">Snippets</span>
+          @if (filteredSnippets.length) {
+            <div class="fav-chips">
+              @for (s of filteredSnippets; track trackSnippetId($index, s)) {
+                <div
+                  class="snippet-item"
+                  >
+                  <button
+                    class="chip chip-snippet-main"
+                    (click)="loadSnippet(s.id)"
+                    (dragstart)="onSnippetDragStart($event, s.id)"
+                    draggable="true"
+                    [class.active]="s.id === selectedSnippetId"
+                    title="{{ snippetPreview(s) }}"
+                    >
+                    <mat-icon aria-hidden="true">description</mat-icon>
+                    <span class="snippet-name">{{ s.name }}</span>
+                  </button>
+                  <div class="snippet-menu-wrap">
+                    <button class="snippet-more" type="button" title="Ações" (click)="toggleSnippetMenu($event, s.id)">
+                      ⋮
+                    </button>
+                    @if (snippetMenuOpenId === s.id) {
+                      <div class="snippet-menu">
+                        <button type="button" (click)="renameSnippetFromMenu(s.id)">Renomear</button>
+                        <button type="button" (click)="duplicateSnippet(s.id)">Duplicar</button>
+                        <button type="button" (click)="moveSnippetFromMenu(s.id)">Mover</button>
+                        <button type="button" class="danger" (click)="deleteSnippetFromMenu(s.id)">Excluir</button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="no-snips muted">
+              Sem snippets nesta pasta. Use “novo snippet (Ctrl+S)” ou
+              <button class="link" (click)="importSnippets()">importe um arquivo</button>.
+            </div>
+          }
+          <div class="fav-actions">
+            <button class="link" (click)="saveCurrentAsSnippet()">novo snippet (Ctrl+S)</button>
+            <button class="link" (click)="exportSnippets()" [disabled]="!snippets.length">exportar</button>
+            <button class="link" (click)="importSnippets()">importar</button>
+          </div>
         </div>
       </div>
-
-      <ng-template #noSnips>
-        <div class="no-snips muted">
-          Sem snippets nesta pasta. Use “novo snippet (Ctrl+S)” ou
-          <button class="link" (click)="importSnippets()">importe um arquivo</button>.
-        </div>
-      </ng-template>
-    </div>
-  </aside>
+    </aside>
+  }
 
   <section class="runner-main">
     <div class="toolbar ui-toolbar top-toolbar">
       <div class="btns toolbar-group toolbar-group--execute">
         <button class="group-btn group-btn--primary" [disabled]="loading" (click)="runPaged()">
-          <span class="btn-spinner" *ngIf="loading" aria-hidden="true"></span>
+          @if (loading) {
+            <span class="btn-spinner" aria-hidden="true"></span>
+          }
           {{ loading ? 'Executando...' : 'Executar' }}
         </button>
         <div class="menu-wrap">
           <button class="group-btn" [disabled]="loading" (click)="toggleExecuteMenu()">Mais ações ▾</button>
-          <div class="group-menu" *ngIf="executeMenuOpen">
-            <div class="runall-warning">
-              ⚠ Pode retornar muitos registros.
-              <label class="runall-limit-field">
-                Limite exibição
-                <input
-                  class="ui-input"
-                  type="number"
-                  min="100"
-                  [max]="maxRunAllDisplayLimit"
-                  [(ngModel)]="runAllDisplayLimit"
-                  [ngModelOptions]="{ standalone: true }"
-                  (change)="onRunAllLimitChange()"
-                />
-              </label>
+          @if (executeMenuOpen) {
+            <div class="group-menu">
+              <div class="runall-warning">
+                ⚠ Pode retornar muitos registros.
+                <label class="runall-limit-field">
+                  Limite exibição
+                  <input
+                    class="ui-input"
+                    type="number"
+                    min="100"
+                    [max]="maxRunAllDisplayLimit"
+                    [(ngModel)]="runAllDisplayLimit"
+                    [ngModelOptions]="{ standalone: true }"
+                    (change)="onRunAllLimitChange()"
+                    />
+                </label>
+              </div>
+              <button type="button" [disabled]="loading" (click)="runAll()">Executar tudo (/query/all)</button>
+              @if (canSendEmail) {
+                <button
+                  type="button"
+                  [disabled]="loading"
+                  (click)="openScheduleDialog()"
+                >Agendar envio por e-mail</button>
+              }
             </div>
-            <button type="button" [disabled]="loading" (click)="runAll()">Executar tudo (/query/all)</button>
-            <button
-              type="button"
-              *ngIf="canSendEmail"
-              [disabled]="loading"
-              (click)="openScheduleDialog()"
-            >Agendar envio por e-mail</button>
-          </div>
+          }
         </div>
         <div class="menu-wrap">
           <button class="group-btn" [disabled]="loading" (click)="toggleSaveMenu()">Salvar ▾</button>
-          <div class="group-menu" *ngIf="saveMenuOpen">
-            <button type="button" [disabled]="loading" (click)="saveOnSelectedSnippet()">Salvar favorito (Ctrl+S)</button>
-            <button type="button" [disabled]="loading" (click)="saveAsReport()">Salvar como relatório</button>
-            <button type="button" [disabled]="loading" (click)="saveQueryAsSql()">Exportar .sql</button>
-          </div>
+          @if (saveMenuOpen) {
+            <div class="group-menu">
+              <button type="button" [disabled]="loading" (click)="saveOnSelectedSnippet()">Salvar favorito (Ctrl+S)</button>
+              <button type="button" [disabled]="loading" (click)="saveAsReport()">Salvar como relatório</button>
+              <button type="button" [disabled]="loading" (click)="saveQueryAsSql()">Exportar .sql</button>
+            </div>
+          }
         </div>
         <div class="menu-wrap">
           <button class="group-btn" [disabled]="loading" (click)="toggleExportMenu()">Exportar ▾</button>
-          <div class="group-menu" *ngIf="exportMenuOpen">
-            <button type="button" (click)="copyResultsForExcel()" [disabled]="rows.length === 0 || loading">
-              Exportar Excel
-            </button>
-            <button type="button" (click)="exportSnippets()" [disabled]="!snippets.length || loading">
-              Exportar snippets (.json)
-            </button>
-            <button type="button" [disabled]="loading" (click)="importSnippets()">Importar snippets</button>
-          </div>
+          @if (exportMenuOpen) {
+            <div class="group-menu">
+              <button type="button" (click)="copyResultsForExcel()" [disabled]="rows.length === 0 || loading">
+                Exportar Excel
+              </button>
+              <button type="button" (click)="exportSnippets()" [disabled]="!snippets.length || loading">
+                Exportar snippets (.json)
+              </button>
+              <button type="button" [disabled]="loading" (click)="importSnippets()">Importar snippets</button>
+            </div>
+          }
         </div>
       </div>
 
@@ -149,8 +159,10 @@
           [disabled]="connectionTestLoadingSource !== null"
           (click)="testConnection('agromobi')"
           title="Executa SELECT 1 AS ok"
-        >
-          <span class="btn-spinner" *ngIf="connectionTestLoadingSource === 'agromobi'" aria-hidden="true"></span>
+          >
+          @if (connectionTestLoadingSource === 'agromobi') {
+            <span class="btn-spinner" aria-hidden="true"></span>
+          }
           {{ connectionTestLoadingSource === 'agromobi' ? 'Testando Agromobi...' : 'Testar Agromobi' }}
         </button>
         <button
@@ -158,8 +170,10 @@
           [disabled]="connectionTestLoadingSource !== null"
           (click)="testConnection('sap')"
           title="Executa SELECT 1 AS &quot;ok&quot; FROM DUMMY"
-        >
-          <span class="btn-spinner" *ngIf="connectionTestLoadingSource === 'sap'" aria-hidden="true"></span>
+          >
+          @if (connectionTestLoadingSource === 'sap') {
+            <span class="btn-spinner" aria-hidden="true"></span>
+          }
           {{ connectionTestLoadingSource === 'sap' ? 'Testando SAP...' : 'Testar SAP HANA' }}
         </button>
       </div>
@@ -171,7 +185,9 @@
           </mat-icon>
           {{ snippetsCollapsed ? 'Mostrar snippets' : 'Ocultar snippets' }}
         </button>
-        <span class="dirty-badge" *ngIf="hasUnsavedChanges">● Não salvo</span>
+        @if (hasUnsavedChanges) {
+          <span class="dirty-badge">● Não salvo</span>
+        }
         <span class="meta">{{ editorCursorLabel }}</span>
       </div>
     </div>
@@ -183,17 +199,20 @@
       </span>
       <span class="meta">{{ usingAllMode ? 'modo all' : 'página ' + page }}</span>
     </div>
-    <div class="run-warning" *ngIf="allModeTruncated">
-      Resultado truncado na interface: exibindo {{ rows.length }} de {{ rowCount }} linhas.
-    </div>
-    <div
-      class="connection-test-status"
-      *ngIf="connectionTestStatus"
-      [class.connection-test-status--ok]="connectionTestTone === 'ok'"
-      [class.connection-test-status--error]="connectionTestTone === 'error'"
-    >
-      {{ connectionTestStatus }}
-    </div>
+    @if (allModeTruncated) {
+      <div class="run-warning">
+        Resultado truncado na interface: exibindo {{ rows.length }} de {{ rowCount }} linhas.
+      </div>
+    }
+    @if (connectionTestStatus) {
+      <div
+        class="connection-test-status"
+        [class.connection-test-status--ok]="connectionTestTone === 'ok'"
+        [class.connection-test-status--error]="connectionTestTone === 'error'"
+        >
+        {{ connectionTestStatus }}
+      </div>
+    }
 
     <div
       #editorHost
@@ -202,70 +221,88 @@
       (dragover)="onEditorDragOver($event)"
       (dragleave)="onEditorDragLeave($event)"
       (drop)="onEditorDrop($event)"
-    >
+      >
       <ngx-monaco-editor
         [(ngModel)]="query"
         [options]="editorOptions"
         (onInit)="onEditorInit($event)"
         [ngModelOptions]="{ standalone: true }"
-      >
+        >
       </ngx-monaco-editor>
     </div>
 
-    <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+    @if (loading) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
 
-    <div *ngIf="error" class="error">{{ error }}</div>
+    @if (error) {
+      <div class="error">{{ error }}</div>
+    }
 
-    <div class="result-skeleton" *ngIf="loading">
-      <div class="skeleton-row" *ngFor="let _ of [1,2,3,4,5]"></div>
-    </div>
-
-    <mat-card class="result-card result-section ui-card" *ngIf="!loading && !error">
-      <div *ngIf="rowCount === 0; else hasData" class="empty-state">
-        <strong>{{ hasExecutedAtLeastOnce ? 'Consulta executada com sucesso.' : 'Nenhum resultado.' }}</strong>
-        <span>{{ hasExecutedAtLeastOnce ? 'Nenhuma linha retornada.' : 'Verifique os filtros ou execute novamente.' }}</span>
+    @if (loading) {
+      <div class="result-skeleton">
+        @for (_ of [1,2,3,4,5]; track _) {
+          <div class="skeleton-row"></div>
+        }
       </div>
+    }
 
-      <ng-template #hasData>
-        <div class="table-head">
-          <span class="table-head-meta">
-            Mostrando {{ rows.length }} {{ rows.length === 1 ? 'linha' : 'linhas' }}
-          </span>
-          <label class="small size-field" *ngIf="!usingAllMode">
-            Limite
-            <input
-              class="page-size-input ui-input"
-              type="number"
-              min="1"
-              [max]="maxPageSize"
-              [(ngModel)]="size"
-              [ngModelOptions]="{ standalone: true }"
-              (change)="onPageSizeChange()"
-            />
-          </label>
-        </div>
-        <div class="table-wrap">
-          <app-result-table
-            [columns]="displayedColumns"
-            [rows]="rows"
-            emptyMessage="Sem resultado."
-          ></app-result-table>
-        </div>
-      </ng-template>
-    </mat-card>
+    @if (!loading && !error) {
+      <mat-card class="result-card result-section ui-card">
+        @if (rowCount === 0) {
+          <div class="empty-state">
+            <strong>{{ hasExecutedAtLeastOnce ? 'Consulta executada com sucesso.' : 'Nenhum resultado.' }}</strong>
+            <span>{{ hasExecutedAtLeastOnce ? 'Nenhuma linha retornada.' : 'Verifique os filtros ou execute novamente.' }}</span>
+          </div>
+        } @else {
+          <div class="table-head">
+            <span class="table-head-meta">
+              Mostrando {{ rows.length }} {{ rows.length === 1 ? 'linha' : 'linhas' }}
+            </span>
+            @if (!usingAllMode) {
+              <label class="small size-field">
+                Limite
+                <input
+                  class="page-size-input ui-input"
+                  type="number"
+                  min="1"
+                  [max]="maxPageSize"
+                  [(ngModel)]="size"
+                  [ngModelOptions]="{ standalone: true }"
+                  (change)="onPageSizeChange()"
+                  />
+              </label>
+            }
+          </div>
+          <div class="table-wrap">
+            <app-result-table
+              [columns]="displayedColumns"
+              [rows]="rows"
+              emptyMessage="Sem resultado."
+            ></app-result-table>
+          </div>
+        }
+      </mat-card>
+    }
 
-    <div class="result-controls ui-card ui-section" *ngIf="!loading && !error">
-      <div class="btns">
-        <app-button tone="neutral" variant="outline" *ngIf="!usingAllMode && canGoPrev" (pressed)="prevPage()">
-          Página anterior
-        </app-button>
-        <app-button tone="neutral" variant="outline" *ngIf="!usingAllMode && canGoNext" (pressed)="nextPage()">
-          Próxima página
-        </app-button>
+    @if (!loading && !error) {
+      <div class="result-controls ui-card ui-section">
+        <div class="btns">
+          @if (!usingAllMode && canGoPrev) {
+            <app-button tone="neutral" variant="outline" (pressed)="prevPage()">
+              Página anterior
+            </app-button>
+          }
+          @if (!usingAllMode && canGoNext) {
+            <app-button tone="neutral" variant="outline" (pressed)="nextPage()">
+              Próxima página
+            </app-button>
+          }
+        </div>
+        <span class="meta">
+          {{ rowCount }} {{ rowCount === 1 ? 'linha retornada' : 'linhas retornadas' }}
+        </span>
       </div>
-      <span class="meta">
-        {{ rowCount }} {{ rowCount === 1 ? 'linha retornada' : 'linhas retornadas' }}
-      </span>
-    </div>
+    }
   </section>
 </div>

@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges, Output, EventEmitter } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatTableModule } from '@angular/material/table';
 import { MatIconModule } from '@angular/material/icon';
@@ -37,6 +37,7 @@ type Rel = {
     MatButtonModule,
   ],
   templateUrl: './table-details.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./table-details.css'],
 })
 export class TableDetailsComponent implements OnChanges {

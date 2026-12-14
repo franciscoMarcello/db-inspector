@@ -14,156 +14,168 @@
           </app-button>
         </div>
 
-        <div class="template-list-card__empty" *ngIf="!hasTemplates">
-          <p>Você ainda não possui templates.</p>
-          <p class="template-list-card__hint">Templates definem o layout do PDF exportado.</p>
-          <app-button type="button" tone="primary" variant="solid" (pressed)="startCreateTemplate()">
-            Criar primeiro template
-          </app-button>
-        </div>
+        @if (!hasTemplates) {
+          <div class="template-list-card__empty">
+            <p>Você ainda não possui templates.</p>
+            <p class="template-list-card__hint">Templates definem o layout do PDF exportado.</p>
+            <app-button type="button" tone="primary" variant="solid" (pressed)="startCreateTemplate()">
+              Criar primeiro template
+            </app-button>
+          </div>
+        }
 
-        <button
-          type="button"
-          class="template-item"
-          *ngFor="let template of templates"
-          [class.active]="template.id === selectedTemplateId"
-          (click)="openTemplateEditor(template.id)"
-        >
-          {{ template.name }}
-        </button>
+        @for (template of templates; track template) {
+          <button
+            type="button"
+            class="template-item"
+            [class.active]="template.id === selectedTemplateId"
+            (click)="openTemplateEditor(template.id)"
+            >
+            {{ template.name }}
+          </button>
+        }
       </aside>
 
-      <section class="template-editor-card" [class.template-editor-card--focus]="editorOpen" *ngIf="editorOpen; else editorPlaceholder">
-        <div class="template-editor-card__head">
-          <h4>{{ isEditingTemplate ? 'Editar template' : 'Criar template' }}</h4>
-          <app-button type="button" tone="neutral" variant="outline" (pressed)="closeEditorOnly()">
-            {{ isEditingTemplate ? 'Voltar' : 'Cancelar' }}
-          </app-button>
-        </div>
-
-        <div class="template-editor-card__meta" *ngIf="hasJrxmlContent">
-          <span>✔ Arquivo validado com sucesso</span>
-          <span>✔ {{ detectedParameterCount }} parâmetros detectados</span>
-          <span>✔ Tamanho: {{ jrxmlSizeLabel }}</span>
-        </div>
-
-        <label class="var-field">
-          <span>Nome</span>
-          <input
-            class="ui-input"
-            type="text"
-            [(ngModel)]="templateDraft.name"
-            [ngModelOptions]="{ standalone: true }"
-            placeholder="Ex.: Curral PDF"
-          />
-        </label>
-
-        <label class="var-field template-field-secondary">
-          <span>Descrição</span>
-          <input
-            class="ui-input"
-            type="text"
-            [(ngModel)]="templateDraft.description"
-            [ngModelOptions]="{ standalone: true }"
-            placeholder="Opcional"
-          />
-        </label>
-
-        <div class="template-mode-toggle">
-          <label>
-            <input
-              type="radio"
-              name="template-input-mode"
-              [ngModel]="inputMode"
-              [ngModelOptions]="{ standalone: true }"
-              value="upload"
-              (ngModelChange)="onInputModeChange('upload')"
-            />
-            Enviar arquivo
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="template-input-mode"
-              [ngModel]="inputMode"
-              [ngModelOptions]="{ standalone: true }"
-              value="manual"
-              (ngModelChange)="onInputModeChange('manual')"
-            />
-            Colar conteúdo manualmente
-          </label>
-        </div>
-
-        <label class="var-field" *ngIf="inputMode === 'upload'">
-          <span>Arquivo JRXML</span>
-          <div class="file-picker">
-            <app-button
-              type="button"
-              tone="neutral"
-              variant="outline"
-              (pressed)="openFilePicker(templateFileInput)"
-            >
-              Escolher arquivo
+      @if (editorOpen) {
+        <section class="template-editor-card" [class.template-editor-card--focus]="editorOpen">
+          <div class="template-editor-card__head">
+            <h4>{{ isEditingTemplate ? 'Editar template' : 'Criar template' }}</h4>
+            <app-button type="button" tone="neutral" variant="outline" (pressed)="closeEditorOnly()">
+              {{ isEditingTemplate ? 'Voltar' : 'Cancelar' }}
             </app-button>
-            <input
-              #templateFileInput
-              id="template-jrxml-file"
-              type="file"
-              accept=".jrxml,application/xml,text/xml"
-              (change)="fileSelected.emit($event)"
-            />
-            <span class="file-picker__name" [title]="templateFileName || 'Nenhum arquivo selecionado'">
-              {{ templateFileName || 'Nenhum arquivo selecionado' }}
-            </span>
           </div>
-        </label>
-
-        <label class="var-field" *ngIf="inputMode === 'manual'">
-          <span>Conteúdo JRXML</span>
-          <textarea
-            class="ui-textarea"
-            rows="12"
-            [(ngModel)]="templateDraft.jrxml"
-            [ngModelOptions]="{ standalone: true }"
-            placeholder="<jasperReport ...>...</jasperReport>"
-          ></textarea>
-        </label>
-
-        <p class="muted" *ngIf="loadingTemplate">Carregando template...</p>
-        <p class="params-error" *ngIf="templateDraftError">{{ templateDraftError }}</p>
-        <p class="muted" *ngIf="templateDraftStatus">{{ templateDraftStatus }}</p>
-      </section>
-
-      <ng-template #editorPlaceholder>
+          @if (hasJrxmlContent) {
+            <div class="template-editor-card__meta">
+              <span>✔ Arquivo validado com sucesso</span>
+              <span>✔ {{ detectedParameterCount }} parâmetros detectados</span>
+              <span>✔ Tamanho: {{ jrxmlSizeLabel }}</span>
+            </div>
+          }
+          <label class="var-field">
+            <span>Nome</span>
+            <input
+              class="ui-input"
+              type="text"
+              [(ngModel)]="templateDraft.name"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Ex.: Curral PDF"
+              />
+          </label>
+          <label class="var-field template-field-secondary">
+            <span>Descrição</span>
+            <input
+              class="ui-input"
+              type="text"
+              [(ngModel)]="templateDraft.description"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Opcional"
+              />
+          </label>
+          <div class="template-mode-toggle">
+            <label>
+              <input
+                type="radio"
+                name="template-input-mode"
+                [ngModel]="inputMode"
+                [ngModelOptions]="{ standalone: true }"
+                value="upload"
+                (ngModelChange)="onInputModeChange('upload')"
+                />
+              Enviar arquivo
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="template-input-mode"
+                [ngModel]="inputMode"
+                [ngModelOptions]="{ standalone: true }"
+                value="manual"
+                (ngModelChange)="onInputModeChange('manual')"
+                />
+              Colar conteúdo manualmente
+            </label>
+          </div>
+          @if (inputMode === 'upload') {
+            <label class="var-field">
+              <span>Arquivo JRXML</span>
+              <div class="file-picker">
+                <app-button
+                  type="button"
+                  tone="neutral"
+                  variant="outline"
+                  (pressed)="openFilePicker(templateFileInput)"
+                  >
+                  Escolher arquivo
+                </app-button>
+                <input
+                  #templateFileInput
+                  id="template-jrxml-file"
+                  type="file"
+                  accept=".jrxml,application/xml,text/xml"
+                  (change)="fileSelected.emit($event)"
+                  />
+                <span class="file-picker__name" [title]="templateFileName || 'Nenhum arquivo selecionado'">
+                  {{ templateFileName || 'Nenhum arquivo selecionado' }}
+                </span>
+              </div>
+            </label>
+          }
+          @if (inputMode === 'manual') {
+            <label class="var-field">
+              <span>Conteúdo JRXML</span>
+              <textarea
+                class="ui-textarea"
+                rows="12"
+                [(ngModel)]="templateDraft.jrxml"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="<jasperReport ...>...</jasperReport>"
+              ></textarea>
+            </label>
+          }
+          @if (loadingTemplate) {
+            <p class="muted">Carregando template...</p>
+          }
+          @if (templateDraftError) {
+            <p class="params-error">{{ templateDraftError }}</p>
+          }
+          @if (templateDraftStatus) {
+            <p class="muted">{{ templateDraftStatus }}</p>
+          }
+        </section>
+      } @else {
         <section class="template-editor-placeholder">
           <p>Selecione um template para editar ou clique em "Criar novo template".</p>
         </section>
-      </ng-template>
+      }
+
     </div>
 
-    <div class="report-modal__footer report-modal__footer--spaced" *ngIf="editorOpen">
-      <app-button type="button" tone="neutral" variant="outline" (pressed)="closeEditorOnly()">
-        {{ isEditingTemplate ? 'Voltar' : 'Cancelar' }}
-      </app-button>
-      <app-button
-        type="button"
-        tone="danger"
-        variant="outline"
-        *ngIf="isEditingTemplate"
-        (pressed)="deleteTemplate.emit()"
-        [disabled]="creatingTemplate || !templateDraft.id"
-      >
-        Excluir
-      </app-button>
-      <app-button
-        type="button"
-        tone="primary"
-        variant="solid"
-        (pressed)="saveTemplate.emit()"
-        [disabled]="creatingTemplate"
-      >
-        {{ saveButtonLabel }}
-      </app-button>
-    </div>
+    @if (editorOpen) {
+      <div class="report-modal__footer report-modal__footer--spaced">
+        <app-button type="button" tone="neutral" variant="outline" (pressed)="closeEditorOnly()">
+          {{ isEditingTemplate ? 'Voltar' : 'Cancelar' }}
+        </app-button>
+        @if (isEditingTemplate) {
+          <app-button
+            type="button"
+            tone="danger"
+            variant="outline"
+            (pressed)="deleteTemplate.emit()"
+            [disabled]="creatingTemplate || !templateDraft.id"
+            >
+            Excluir
+          </app-button>
+        }
+        <app-button
+          type="button"
+          tone="primary"
+          variant="solid"
+          (pressed)="saveTemplate.emit()"
+          [disabled]="creatingTemplate"
+          >
+          {{ saveButtonLabel }}
+        </app-button>
+      </div>
+    }
   </div>
 </dialog>

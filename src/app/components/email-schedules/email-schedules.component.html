@@ -8,186 +8,231 @@
       </p>
     </div>
     <div class="hero-actions">
-      <app-button *ngIf="canTest" tone="neutral" variant="outline" (pressed)="sendSimpleTest()"
-        >Enviar teste</app-button
-      >
-      <app-button *ngIf="canWrite" tone="primary" variant="solid" (pressed)="startNew()"
-        >Novo agendamento</app-button
-      >
-    </div>
-  </header>
-
-  <div class="toolbar ui-card ui-section ui-toolbar">
-    <div class="filter">
-      <mat-icon fontIcon="search"></mat-icon>
-      <input
-        class="ui-input"
-        type="text"
-        placeholder="Filtrar por e-mail, horário, SQL ou dia..."
-        [(ngModel)]="filter"
-      />
-    </div>
-    <app-reports-multi-select
-      [options]="sortByOptions"
-      mode="single"
-      size="sm"
-      [selectedValue]="sortBy"
-      placeholder="Ordenar agendamentos por"
-      (selectedValueChange)="onSortByChange($event)"
-    ></app-reports-multi-select>
-    <app-reports-multi-select
-      [options]="sortDirectionOptions"
-      mode="single"
-      size="sm"
-      [selectedValue]="sortDirection"
-      placeholder="Direcao da ordenacao"
-      (selectedValueChange)="onSortDirectionChange($event)"
-    ></app-reports-multi-select>
-    <span class="count">{{ filtered.length }} itens</span>
-  </div>
-
-  <div *ngIf="!filtered.length" class="empty">
-    <div>
-      <h4>Nenhum agendamento</h4>
-      <p>Crie o primeiro para começar a enviar consultas automaticamente.</p>
-      <app-button *ngIf="canWrite" tone="neutral" variant="outline" (pressed)="startNew()"
-        >Criar agora</app-button
-      >
-    </div>
-  </div>
-
-  <div class="cards" (click)="closeMenu()">
-    <article class="card" *ngFor="let s of filtered; trackBy: trackId">
-      <div class="meta-block">
-        <div
-          class="status"
-          [class.active]="statusLabel(s) === 'Ativo'"
-          [class.paused]="statusLabel(s) === 'Pausado' || statusLabel(s) === 'Sem gatilho'"
-          [class.error]="statusLabel(s) === 'Falhou'"
-          [class.running]="statusLabel(s) === 'Executando'"
-          [class.late]="statusLabel(s) === 'Atrasado'"
-        >
-          {{ statusLabel(s) }}
-        </div>
-        <span class="meta-line__item meta-line__item--main">
-          <mat-icon fontIcon="event" aria-hidden="true"></mat-icon>
-          {{ scheduleWhen(s) }}
-        </span>
-        <span
-          class="meta-line__item meta-line__item--next"
-          [attr.title]="nextRunTimezone(s.nextRun) || null"
-        >
-          Próx: {{ formatNextRunShort(s.nextRun) }}
-        </span>
-      </div>
-
-      <div class="card__title">
-        <div class="job-title" [attr.title]="s.subject || 'Sem nome'">
-          {{ s.subject || 'Sem nome' }}
-        </div>
-        <small
-          class="meta-line__item"
-          *ngIf="s.compareWithSap || s.attachPdf || s.attachXlsx || s.message || s.createdBy"
-        >
-          <span>{{ s.source === 'REPORT' ? 'Relatório' : 'SQL' }}</span>
-          <span *ngIf="s.compareWithSap">Comparação SAP</span>
-          <span *ngIf="s.compareWithSap && s.sendOnlyIfDifferent"> • Só divergência</span>
-          <span *ngIf="s.attachXlsx"> • XLSX</span>
-          <span *ngIf="s.attachPdf"> • PDF</span>
-          <span *ngIf="s.message"> • Mensagem</span>
-          <span *ngIf="s.createdBy" [attr.title]="s.createdBy"> • Dono: {{ s.createdBy }}</span>
-        </small>
-      </div>
-
-      <div class="card__actions">
-        <app-button
-          *ngIf="canWrite"
-          tone="primary"
-          variant="solid"
-          (pressed)="sendNow(s)"
-          [disabled]="isSendingNow(s.id)"
-        >
-          {{ isSendingNow(s.id) ? 'Executando...' : 'Executar agora' }}
-        </app-button>
-        <div class="menu-wrap" *ngIf="canWrite || canSeeHistory(s)">
-          <button
-            type="button"
-            class="menu-trigger"
-            aria-label="Mais ações"
-            (click)="$event.stopPropagation(); toggleMenu(s.id)"
+      @if (canTest) {
+        <app-button tone="neutral" variant="outline" (pressed)="sendSimpleTest()"
+          >Enviar teste</app-button
           >
-            ⋯
-          </button>
-          <div class="card-menu" *ngIf="isMenuOpen(s.id)" (click)="$event.stopPropagation()">
-            <button type="button" *ngIf="canWrite" (click)="edit(s)">Editar</button>
-            <button
-              type="button"
-              *ngIf="canSeeHistory(s)"
-              (click)="closeMenu(); toggleExecutions(s)"
+        }
+        @if (canWrite) {
+          <app-button tone="primary" variant="solid" (pressed)="startNew()"
+            >Novo agendamento</app-button
             >
-              Histórico
-            </button>
-            <button type="button" *ngIf="canWrite" (click)="toggleActive(s)">
-              {{ s.active ? 'Pausar' : 'Ativar' }}
-            </button>
-            <button type="button" class="danger" *ngIf="canWrite" (click)="remove(s)">
-              Remover
-            </button>
-          </div>
+          }
         </div>
+      </header>
+
+      <div class="toolbar ui-card ui-section ui-toolbar">
+        <div class="filter">
+          <mat-icon fontIcon="search"></mat-icon>
+          <input
+            class="ui-input"
+            type="text"
+            placeholder="Filtrar por e-mail, horário, SQL ou dia..."
+            [(ngModel)]="filter"
+            />
+        </div>
+        <app-reports-multi-select
+          [options]="sortByOptions"
+          mode="single"
+          size="sm"
+          [selectedValue]="sortBy"
+          placeholder="Ordenar agendamentos por"
+          (selectedValueChange)="onSortByChange($event)"
+        ></app-reports-multi-select>
+        <app-reports-multi-select
+          [options]="sortDirectionOptions"
+          mode="single"
+          size="sm"
+          [selectedValue]="sortDirection"
+          placeholder="Direcao da ordenacao"
+          (selectedValueChange)="onSortDirectionChange($event)"
+        ></app-reports-multi-select>
+        <span class="count">{{ filtered.length }} itens</span>
       </div>
 
-      <div class="executions" *ngIf="openExecutionsId === s.id">
-        <p class="muted" *ngIf="executions.loading">Carregando histórico...</p>
-        <p class="error-text" *ngIf="executions.error">{{ executions.error }}</p>
-        <p
-          class="muted"
-          *ngIf="!executions.loading && !executions.error && !executions.items.length"
-        >
-          Nenhuma execução registrada.
-        </p>
-        <table *ngIf="executions.items.length">
-          <thead>
-            <tr>
-              <th>Disparo</th>
-              <th>Status</th>
-              <th>Anexos</th>
-              <th>Destinatários</th>
-              <th>Erro</th>
-              <th>Disparado por</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let e of executions.items">
-              <td>{{ e.fireTime | date: 'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ executionStatusLabel(e.status) }}</td>
-              <td>{{ formatBytes(e.attachmentBytes) }}</td>
-              <td>{{ e.recipientsCount ?? '-' }}</td>
-              <td [attr.title]="e.error">{{ e.error || '-' }}</td>
-              <td>{{ e.triggeredBy === 'SCHEDULE' ? 'Agendamento' : e.triggeredBy }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="executions__pager" *ngIf="executions.total > executionsPageSize">
-          <button
-            type="button"
-            class="link-btn"
-            [disabled]="executions.loading || executions.page === 0"
-            (click)="loadExecutions(s.id, executions.page - 1)"
-          >
-            Anterior
-          </button>
-          <span>Página {{ executions.page + 1 }} de {{ executionsLastPage + 1 }}</span>
-          <button
-            type="button"
-            class="link-btn"
-            [disabled]="executions.loading || executions.page >= executionsLastPage"
-            (click)="loadExecutions(s.id, executions.page + 1)"
-          >
-            Próxima
-          </button>
+      @if (!filtered.length) {
+        <div class="empty">
+          <div>
+            <h4>Nenhum agendamento</h4>
+            <p>Crie o primeiro para começar a enviar consultas automaticamente.</p>
+            @if (canWrite) {
+              <app-button tone="neutral" variant="outline" (pressed)="startNew()"
+                >Criar agora</app-button
+                >
+              }
+            </div>
+          </div>
+        }
+
+        <div class="cards" (click)="closeMenu()">
+          @for (s of filtered; track trackId($index, s)) {
+            <article class="card">
+              <div class="meta-block">
+                <div
+                  class="status"
+                  [class.active]="statusLabel(s) === 'Ativo'"
+                  [class.paused]="statusLabel(s) === 'Pausado' || statusLabel(s) === 'Sem gatilho'"
+                  [class.error]="statusLabel(s) === 'Falhou'"
+                  [class.running]="statusLabel(s) === 'Executando'"
+                  [class.late]="statusLabel(s) === 'Atrasado'"
+                  >
+                  {{ statusLabel(s) }}
+                </div>
+                <span class="meta-line__item meta-line__item--main">
+                  <mat-icon fontIcon="event" aria-hidden="true"></mat-icon>
+                  {{ scheduleWhen(s) }}
+                </span>
+                <span
+                  class="meta-line__item meta-line__item--next"
+                  [attr.title]="nextRunTimezone(s.nextRun) || null"
+                  >
+                  Próx: {{ formatNextRunShort(s.nextRun) }}
+                </span>
+              </div>
+              <div class="card__title">
+                <div class="job-title" [attr.title]="s.subject || 'Sem nome'">
+                  {{ s.subject || 'Sem nome' }}
+                </div>
+                @if (s.compareWithSap || s.attachPdf || s.attachXlsx || s.message || s.createdBy) {
+                  <small
+                    class="meta-line__item"
+                    >
+                    <span>{{ s.source === 'REPORT' ? 'Relatório' : 'SQL' }}</span>
+                    @if (s.compareWithSap) {
+                      <span>Comparação SAP</span>
+                    }
+                    @if (s.compareWithSap && s.sendOnlyIfDifferent) {
+                      <span> • Só divergência</span>
+                    }
+                    @if (s.attachXlsx) {
+                      <span> • XLSX</span>
+                    }
+                    @if (s.attachPdf) {
+                      <span> • PDF</span>
+                    }
+                    @if (s.message) {
+                      <span> • Mensagem</span>
+                    }
+                    @if (s.createdBy) {
+                      <span [attr.title]="s.createdBy"> • Dono: {{ s.createdBy }}</span>
+                    }
+                  </small>
+                }
+              </div>
+              <div class="card__actions">
+                @if (canWrite) {
+                  <app-button
+                    tone="primary"
+                    variant="solid"
+                    (pressed)="sendNow(s)"
+                    [disabled]="isSendingNow(s.id)"
+                    >
+                    {{ isSendingNow(s.id) ? 'Executando...' : 'Executar agora' }}
+                  </app-button>
+                }
+                @if (canWrite || canSeeHistory(s)) {
+                  <div class="menu-wrap">
+                    <button
+                      type="button"
+                      class="menu-trigger"
+                      aria-label="Mais ações"
+                      (click)="$event.stopPropagation(); toggleMenu(s.id)"
+                      >
+                      ⋯
+                    </button>
+                    @if (isMenuOpen(s.id)) {
+                      <div class="card-menu" (click)="$event.stopPropagation()">
+                        @if (canWrite) {
+                          <button type="button" (click)="edit(s)">Editar</button>
+                        }
+                        @if (canSeeHistory(s)) {
+                          <button
+                            type="button"
+                            (click)="closeMenu(); toggleExecutions(s)"
+                            >
+                            Histórico
+                          </button>
+                        }
+                        @if (canWrite) {
+                          <button type="button" (click)="toggleActive(s)">
+                            {{ s.active ? 'Pausar' : 'Ativar' }}
+                          </button>
+                        }
+                        @if (canWrite) {
+                          <button type="button" class="danger" (click)="remove(s)">
+                            Remover
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+              @if (openExecutionsId === s.id) {
+                <div class="executions">
+                  @if (executions.loading) {
+                    <p class="muted">Carregando histórico...</p>
+                  }
+                  @if (executions.error) {
+                    <p class="error-text">{{ executions.error }}</p>
+                  }
+                  @if (!executions.loading && !executions.error && !executions.items.length) {
+                    <p
+                      class="muted"
+                      >
+                      Nenhuma execução registrada.
+                    </p>
+                  }
+                  @if (executions.items.length) {
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Disparo</th>
+                          <th>Status</th>
+                          <th>Anexos</th>
+                          <th>Destinatários</th>
+                          <th>Erro</th>
+                          <th>Disparado por</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (e of executions.items; track e) {
+                          <tr>
+                            <td>{{ e.fireTime | date: 'dd/MM/yyyy HH:mm' }}</td>
+                            <td>{{ executionStatusLabel(e.status) }}</td>
+                            <td>{{ formatBytes(e.attachmentBytes) }}</td>
+                            <td>{{ e.recipientsCount ?? '-' }}</td>
+                            <td [attr.title]="e.error">{{ e.error || '-' }}</td>
+                            <td>{{ e.triggeredBy === 'SCHEDULE' ? 'Agendamento' : e.triggeredBy }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                  @if (executions.total > executionsPageSize) {
+                    <div class="executions__pager">
+                      <button
+                        type="button"
+                        class="link-btn"
+                        [disabled]="executions.loading || executions.page === 0"
+                        (click)="loadExecutions(s.id, executions.page - 1)"
+                        >
+                        Anterior
+                      </button>
+                      <span>Página {{ executions.page + 1 }} de {{ executionsLastPage + 1 }}</span>
+                      <button
+                        type="button"
+                        class="link-btn"
+                        [disabled]="executions.loading || executions.page >= executionsLastPage"
+                        (click)="loadExecutions(s.id, executions.page + 1)"
+                        >
+                        Próxima
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </article>
+          }
         </div>
       </div>
-    </article>
-  </div>
-</div>

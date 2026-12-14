@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { JasperTemplateResponse } from '../../../../services/report.service';
 import { TemplateDraft } from '../../core/reports.component.models';
@@ -8,8 +8,9 @@ import { AppButtonComponent } from '../../../shared/app-button/app-button.compon
 @Component({
   selector: 'app-reports-template-manager-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppButtonComponent],
+  imports: [FormsModule, AppButtonComponent],
   templateUrl: './reports-template-manager-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: [
     './reports-template-manager-modal.component.css',
     '../../reports-page/reports.component.css',

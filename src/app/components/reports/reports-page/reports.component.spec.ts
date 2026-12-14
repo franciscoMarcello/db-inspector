@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -33,7 +33,7 @@ describe('ReportsComponent - versoes', () => {
     TestBed.configureTestingModule({
       imports: [ReportsComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: '/api/db' }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { data: { manage: true } } } },
@@ -60,7 +60,7 @@ describe('ReportsComponent - versoes', () => {
 
     expect(component.reports.map((item) => item.id)).toEqual(['r2']);
     expect(component.selectedReportId).toBeNull();
-    expect(component.versionsModalOpen).toBeFalse();
+    expect(component.versionsModalOpen).toBe(false);
     expect(component.statusMessage).toContain('foi removido');
     expect(http.match('/api/db/reports').length).toBe(1);
   });
@@ -75,19 +75,19 @@ describe('ReportsComponent - versoes', () => {
 
     expect(component.reports.length).toBe(2);
     expect(component.selectedReportId).toBe('r1');
-    expect(component.versionsModalOpen).toBeTrue();
+    expect(component.versionsModalOpen).toBe(true);
     expect(http.match('/api/db/reports').length).toBe(1);
   });
 
   it('abre o modal de versoes com um retrato dos parametros da pagina', () => {
-    spyOnProperty(component, 'canWriteReports').and.returnValue(true);
+    vi.spyOn(component, 'canWriteReports', 'get').mockReturnValue(true);
     component.versionsModalOpen = false;
     component.variableInputs = { safra: '2025' };
 
     component.openVersionsModal();
     component.variableInputs['safra'] = '2026';
 
-    expect(component.versionsModalOpen).toBeTrue();
+    expect(component.versionsModalOpen).toBe(true);
     expect(component.versionsParamInputs).toEqual({ safra: '2025' });
   });
 });
@@ -102,7 +102,7 @@ describe('ReportsComponent - layout compacto', () => {
     TestBed.configureTestingModule({
       imports: [ReportsComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: '/api/db' }) } },
         {
@@ -276,7 +276,7 @@ describe('ReportsComponent - layout compacto', () => {
 
     component.compareSelectedReport();
 
-    expect(component.advancedOpen()).toBeTrue();
+    expect(component.advancedOpen()).toBe(true);
     expect(component.compareToleranceError).toContain('campo');
   });
 
@@ -286,7 +286,7 @@ describe('ReportsComponent - layout compacto', () => {
 
     component.selectFolder(component.folders[0]);
 
-    expect(component.folders[0].expanded).toBeTrue();
+    expect(component.folders[0].expanded).toBe(true);
   });
 
   describe('recolher filtros', () => {
@@ -355,7 +355,7 @@ describe('ReportsComponent - testar uma versao', () => {
     TestBed.configureTestingModule({
       imports: [ReportsComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: EnvStorageService, useValue: { getActive: () => ({ backend: '/api/db' }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { data: { manage: true } } } },
@@ -363,7 +363,7 @@ describe('ReportsComponent - testar uma versao', () => {
     });
     component = TestBed.createComponent(ReportsComponent).componentInstance;
     http = TestBed.inject(HttpTestingController);
-    spyOnProperty(component, 'canWriteReports').and.returnValue(true);
+    vi.spyOn(component, 'canWriteReports', 'get').mockReturnValue(true);
     component.manageMode = true;
     component.reports = [
       {
@@ -421,7 +421,7 @@ describe('ReportsComponent - testar uma versao', () => {
     });
     expect(component.runResultVersionNumber).toBe(8);
 
-    expect(component.canExportPdf).toBeTrue();
+    expect(component.canExportPdf).toBe(true);
     component.exportPdf();
     expect(http.match('/api/db/reports/r2/versions/8/pdf').length).toBe(1);
   });
@@ -431,22 +431,22 @@ describe('ReportsComponent - testar uma versao', () => {
     http.expectOne('/api/db/reports/r2/versions/8').flush(version(null, ['data', 'safra']));
 
     expect(component.testVersionWarning).toContain('safra');
-    expect(component.canExportPdf).toBeFalse();
+    expect(component.canExportPdf).toBe(false);
   });
 
   it('so mostra Comparar SAP quando a versao escolhida tem SQL do SAP', () => {
     component.reports = [{ ...component.reports[0], secondSql: 'SELECT 1 FROM DUMMY' }];
-    expect(component.hasSapCompare).toBeTrue();
+    expect(component.hasSapCompare).toBe(true);
 
     component.selectTestVersion(8);
     http.expectOne('/api/db/reports/r2/versions/8').flush(version(null, ['data'], null));
-    expect(component.hasSapCompare).toBeFalse();
+    expect(component.hasSapCompare).toBe(false);
 
     component.selectTestVersion(9);
     http
       .expectOne('/api/db/reports/r2/versions/9')
       .flush({ ...version(null, ['data'], 'SELECT 2 FROM DUMMY'), versionNumber: 9 });
-    expect(component.hasSapCompare).toBeTrue();
+    expect(component.hasSapCompare).toBe(true);
   });
 
   it('compara a versao escolhida com o SAP e nao a publicada', () => {
@@ -512,7 +512,7 @@ describe('ReportsComponent - testar uma versao', () => {
     const atrasada = http.expectOne('/api/db/reports/r2/versions/8/compare');
 
     component.selectTestVersion(9);
-    expect(component.loadingCompare).toBeFalse();
+    expect(component.loadingCompare).toBe(false);
     atrasada.flush({
       name: 'Relatorio r2',
       comparisonKey: 'id',
@@ -591,7 +591,7 @@ describe('ReportsComponent - testar uma versao', () => {
     });
 
     expect(component.compareResult).toBeNull();
-    expect(component.loadingCompare).toBeFalse();
+    expect(component.loadingCompare).toBe(false);
   });
 
   it('voltar para a versao em uso limpa o resultado da versao', () => {

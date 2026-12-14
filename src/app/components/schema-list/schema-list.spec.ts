@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 
 import { SchemaListComponent } from './schema-list';
 
@@ -10,9 +10,8 @@ describe('SchemaList', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SchemaListComponent],
-      providers: [provideHttpClient()],
-    })
-    .compileComponents();
+      providers: [provideHttpClient(withXhr())],
+    }).compileComponents();
 
     fixture = TestBed.createComponent(SchemaListComponent);
     component = fixture.componentInstance;
